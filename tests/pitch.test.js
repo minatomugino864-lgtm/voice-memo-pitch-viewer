@@ -43,6 +43,51 @@ test("leaves silence unvoiced", () => {
   );
 });
 
+test("keeps a continuous contour through vibrato and background noise", () => {
+  const rate = 48000;
+  const samples = new Float32Array(rate * 3);
+  let seed = 7;
+  const noise = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return (seed / 2 ** 32) * 2 - 1;
+  };
+
+  let phase = 0;
+  for (let index = 0; index < samples.length; index += 1) {
+    const time = index / rate;
+    const frequency =
+      185 +
+      1.2 * Math.sin(2 * Math.PI * 5.1 * time) +
+      2 * Math.sin(2 * Math.PI * 0.7 * time);
+    phase += (2 * Math.PI * frequency) / rate;
+    const envelope = 0.18 + 0.08 * Math.sin(2 * Math.PI * 0.4 * time) ** 2;
+    samples[index] =
+      envelope *
+        (Math.sin(phase) +
+          0.38 * Math.sin(2 * phase + 0.4) +
+          0.17 * Math.sin(3 * phase + 0.7)) +
+      0.012 * noise();
+  }
+
+  const result = detectPitch(samples, { sampleRate: rate });
+  const voiced = [...result.f0].filter(Number.isFinite);
+  let currentGap = 0;
+  let longestGap = 0;
+  for (const value of result.f0) {
+    if (Number.isFinite(value)) {
+      currentGap = 0;
+    } else {
+      currentGap += result.hopSec;
+      longestGap = Math.max(longestGap, currentGap);
+    }
+  }
+
+  assert.ok(voiced.length / result.frameCount > 0.8);
+  assert.ok(longestGap < 0.15, `longest gap was ${longestGap.toFixed(3)} s`);
+  const average = voiced.reduce((sum, value) => sum + value, 0) / voiced.length;
+  assert.ok(Math.abs(average - 185) / 185 < 0.03);
+});
+
 test("returns frame timing metadata", () => {
   const result = detectPitch(sineWave(220, 0.5, sampleRate), {
     sampleRate,

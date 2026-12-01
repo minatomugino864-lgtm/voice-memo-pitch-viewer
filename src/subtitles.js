@@ -90,7 +90,7 @@ export function findActiveCue(cues, time) {
 }
 
 export function computeSubtitleStats(cues, pitch) {
-  const { f0, confidence, hopSec, frameCount } = pitch;
+  const { f0, hopSec, frameCount } = pitch;
 
   return cues.map((cue) => {
     const firstFrame = Math.max(0, Math.ceil(cue.start / hopSec));
@@ -101,8 +101,7 @@ export function computeSubtitleStats(cues, pitch) {
     for (let frame = firstFrame; frame <= lastFrame; frame += 1) {
       totalFrames += 1;
       const hz = f0[frame];
-      const probability = confidence[frame];
-      if (Number.isFinite(hz) && hz > 0 && probability >= 0.55) {
+      if (Number.isFinite(hz) && hz > 0) {
         voiced.push(hz);
       }
     }

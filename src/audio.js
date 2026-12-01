@@ -1,5 +1,3 @@
-import { DEFAULT_ANALYSIS_SAMPLE_RATE } from "./pitch.js";
-
 export const MAX_FILE_BYTES = 180 * 1024 * 1024;
 export const MAX_DURATION_SECONDS = 30 * 60;
 export const SUPPORTED_AUDIO_EXTENSIONS = [".m4a", ".wav", ".mp3"];
@@ -59,28 +57,12 @@ export async function decodeAudioFile(file) {
     throw new AudioDecodeError("音频超过 30 分钟。请分段后分别分析。");
   }
 
-  const targetLength = Math.max(
-    1,
-    Math.ceil(decoded.duration * DEFAULT_ANALYSIS_SAMPLE_RATE),
-  );
-
   try {
-    const offline = new OfflineAudioContext(
-      1,
-      targetLength,
-      DEFAULT_ANALYSIS_SAMPLE_RATE,
-    );
-    const source = offline.createBufferSource();
-    source.buffer = decoded;
-    source.connect(offline.destination);
-    source.start(0);
-    const rendered = await offline.startRendering();
-    const samples = rendered.getChannelData(0).slice();
+    const samples = mixToMono(decoded);
 
     return {
       samples,
-      sampleRate: DEFAULT_ANALYSIS_SAMPLE_RATE,
-      sourceSampleRate: decoded.sampleRate,
+      sampleRate: decoded.sampleRate,
       duration: decoded.duration,
       channels: decoded.numberOfChannels,
       waveform: buildWaveform(samples, 640),
@@ -88,6 +70,24 @@ export async function decodeAudioFile(file) {
   } catch (error) {
     throw new AudioDecodeError("无法将音频准备为分析信号。", { cause: error });
   }
+}
+
+function mixToMono(audioBuffer) {
+  const channels = audioBuffer.numberOfChannels;
+  const length = audioBuffer.length;
+
+  if (channels === 1) {
+    return audioBuffer.getChannelData(0).slice();
+  }
+
+  const mono = new Float32Array(length);
+  for (let channel = 0; channel < channels; channel += 1) {
+    const samples = audioBuffer.getChannelData(channel);
+    for (let index = 0; index < length; index += 1) {
+      mono[index] += samples[index] / channels;
+    }
+  }
+  return mono;
 }
 
 export function buildWaveform(samples, bins = 600) {
@@ -132,6 +132,7 @@ export function createDemoFile() {
     const start = Math.floor(note.start * sampleRate);
     const end = Math.floor(note.end * sampleRate);
     const noteDuration = (end - start) / sampleRate;
+    let phase = 0;
 
     for (let index = start; index < end; index += 1) {
       const localTime = (index - start) / sampleRate;
@@ -142,8 +143,8 @@ export function createDemoFile() {
       const vibrato = 1 + 0.0035 * Math.sin(2 * Math.PI * 5.1 * localTime);
       const glide =
         note.hz * 2 ** ((note.drift * progress) / 1200) * vibrato;
+      phase += (2 * Math.PI * glide) / sampleRate;
 
-      const phase = (2 * Math.PI * glide * localTime);
       const harmonic =
         Math.sin(phase) +
         0.32 * Math.sin(phase * 2 + 0.2) +

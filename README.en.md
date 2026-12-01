@@ -43,7 +43,7 @@ The app has no upload endpoint. Recordings are read through the browser File API
 
 ## Algorithm
 
-Audio is downmixed and resampled to 16 kHz through `OfflineAudioContext`. The detector uses a 2048-sample frame, a 20 ms hop, and YIN's cumulative mean normalized difference function. Autocorrelation is calculated with an FFT, followed by median smoothing and short-run removal.
+Audio is downmixed at its native decoded sample rate. The detector uses a 2048-sample frame, a 512-sample hop, multiple pYIN-style candidates per frame, FFT autocorrelation, and continuity-aware Viterbi decoding. This matches the original desktop analysis parameters more closely than the earlier 16 kHz simplification.
 
 Default pitch range: 65–1100 Hz (roughly C2–C6). This is a monophonic visualization tool; strong accompaniment, overlapping speakers, breathy voice and low signal-to-noise audio can cause octave jumps or gaps.
 

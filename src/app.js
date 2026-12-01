@@ -269,14 +269,14 @@ async function loadAudio(file, { demo = false } = {}) {
     if (loadId !== state.loadId) return;
 
     state.duration = decoded.duration;
-    state.sampleRate = decoded.sourceSampleRate;
+    state.sampleRate = decoded.sampleRate;
     state.waveform = decoded.waveform;
     setupPlaybackRange();
     overview.setData({ waveform: state.waveform, cues: state.cues });
     dom.detailDuration.textContent = formatDuration(decoded.duration);
-    dom.detailSampleRate.textContent = `${decoded.sourceSampleRate.toLocaleString()} → 16 kHz`;
+    dom.detailSampleRate.textContent = `${decoded.sampleRate.toLocaleString()} Hz`;
     dom.detailPitchRange.textContent = "C2–C6 · 65–1,100 Hz";
-    dom.fileSubtitle.textContent = `${formatDuration(decoded.duration)} · 16 kHz 分析 · 处理中`;
+    dom.fileSubtitle.textContent = `${formatDuration(decoded.duration)} · ${decoded.sampleRate.toLocaleString()} Hz 分析 · 处理中`;
     dom.analysisStatus.textContent = "分析音高 · 0%";
     setProgress(0.05);
 
@@ -322,7 +322,7 @@ function startPitchWorker(decoded, loadId) {
       state.waveform = state.waveform || null;
       dom.chartFrame.classList.add("has-audio");
       dom.fileStatusOrb.className = "status-orb is-ready";
-      dom.fileSubtitle.textContent = `${formatDuration(state.duration)} · 16 kHz 分析 · 本地处理`;
+      dom.fileSubtitle.textContent = `${formatDuration(state.duration)} · ${state.sampleRate.toLocaleString()} Hz 分析 · 本地处理`;
       dom.analysisStatus.textContent = `分析完成 · ${elapsed < 10 ? elapsed.toFixed(1) : Math.round(elapsed)} 秒`;
       dom.detailFrameRate.textContent = `${Math.round(1 / state.pitch.hopSec)} fps`;
       dom.chartRangeLabel.textContent = getDetectedRangeLabel(state.pitch);

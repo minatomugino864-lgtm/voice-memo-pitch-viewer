@@ -1,23 +1,35 @@
 /**
- * Monophonic F0 tracking in the browser.
+ * Dependency-free probabilistic YIN (pYIN-style) pitch tracking.
  *
- * The detector uses YIN's cumulative mean normalized difference function with
- * FFT-based autocorrelation. It intentionally favours transparent, dependency-
- * free behaviour over perfect polyphonic transcription.
+ * This detector follows the structure of librosa.pyin:
+ * 1. build a cumulative-mean normalized YIN function for every frame;
+ * 2. derive multiple pitch candidates and their probabilities;
+ * 3. decode the most plausible voiced/unvoiced path with continuity-aware
+ *    Viterbi decoding.
+ *
+ * Audio is analysed at its decoded sample rate. A frame of 2048 samples and a
+ * hop of 512 samples match the original desktop implementation.
  */
 
-export const DEFAULT_ANALYSIS_SAMPLE_RATE = 16000;
+export const DEFAULT_ANALYSIS_SAMPLE_RATE = 48000;
 
 export const DEFAULT_PITCH_OPTIONS = Object.freeze({
   sampleRate: DEFAULT_ANALYSIS_SAMPLE_RATE,
   frameSize: 2048,
-  hopSize: 320,
+  hopSize: 512,
   minHz: 65,
   maxHz: 1100,
-  threshold: 0.18,
-  silenceRms: 0.003,
-  minConfidence: 0.72,
+  silenceRms: 0.0008,
+  maxCandidates: 12,
+  noTroughProbability: 0.01,
+  switchProbability: 0.01,
+  maxTransitionRate: 35.92,
+  resolution: 0.1,
 });
+
+const N_THRESHOLDS = 100;
+const BOLTZMANN_LAMBDA = 2;
+const PARABOLIC_RADIUS = 0.5;
 
 export function detectPitch(samples, options = {}, onProgress = () => {}) {
   if (!(samples instanceof Float32Array)) {
@@ -36,31 +48,34 @@ export function detectPitch(samples, options = {}, onProgress = () => {}) {
     hopSize,
     minHz,
     maxHz,
-    threshold,
     silenceRms,
-    minConfidence,
+    maxCandidates,
+    noTroughProbability,
+    switchProbability,
+    maxTransitionRate,
+    resolution,
   } = config;
 
   const frameCount = Math.max(1, Math.ceil(samples.length / hopSize));
-  const f0 = new Float32Array(frameCount);
-  const confidence = new Float32Array(frameCount);
-  const rms = new Float32Array(frameCount);
-  f0.fill(Number.NaN);
-
+  const minPeriod = Math.max(2, Math.floor(sampleRate / maxHz));
+  const maxPeriod = Math.min(
+    Math.max(minPeriod + 2, Math.ceil(sampleRate / minHz)),
+    frameSize - 1,
+  );
   const fftSize = nextPowerOfTwo(frameSize * 2);
-  const minLag = Math.max(2, Math.floor(sampleRate / maxHz));
-  const maxLag = Math.min(frameSize - 2, Math.ceil(sampleRate / minHz));
-  const tauCount = maxLag + 1;
+  const betaProbabilities = makeBetaBinProbabilities();
+  const boltzmannCache = new Map();
 
   const real = new Float64Array(fftSize);
   const imag = new Float64Array(fftSize);
-  const power = new Float64Array(fftSize);
   const prefixEnergy = new Float64Array(frameSize + 1);
-  const difference = new Float64Array(tauCount);
-  const normalizedDifference = new Float64Array(tauCount);
+  const difference = new Float64Array(maxPeriod + 1);
+  const yin = new Float32Array(maxPeriod - minPeriod + 1);
+  const frames = new Array(frameCount);
+  const rmsValues = new Float32Array(frameCount);
 
-  for (let frame = 0; frame < frameCount; frame += 1) {
-    const center = frame * hopSize;
+  for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
+    const center = frameIndex * hopSize;
     const start = center - Math.floor(frameSize / 2);
     let energy = 0;
 
@@ -81,73 +96,194 @@ export function detectPitch(samples, options = {}, onProgress = () => {}) {
     }
 
     const frameRms = Math.sqrt(energy / frameSize);
-    rms[frame] = frameRms;
-
-    if (frameRms < silenceRms) {
-      confidence[frame] = 0;
-      reportProgress(frame, frameCount, onProgress);
-      continue;
-    }
+    rmsValues[frameIndex] = frameRms;
 
     fft(real, imag, false);
     for (let index = 0; index < fftSize; index += 1) {
-      power[index] = real[index] * real[index] + imag[index] * imag[index];
-      real[index] = power[index];
+      const power = real[index] * real[index] + imag[index] * imag[index];
+      real[index] = power;
       imag[index] = 0;
     }
     fft(real, imag, true);
 
-    for (let tau = 0; tau <= maxLag; tau += 1) {
-      const pairCount = frameSize - tau;
-      const firstEnergy = prefixEnergy[pairCount];
-      const secondEnergy = prefixEnergy[frameSize] - prefixEnergy[tau];
-      const autocorrelation = real[tau];
-      difference[tau] = Math.max(
-        0,
-        firstEnergy + secondEnergy - 2 * autocorrelation,
-      );
+    const autocorrelationZero = real[0];
+    for (let lag = 1; lag <= maxPeriod; lag += 1) {
+      // This is the same difference-function form used by librosa/pYIN.
+      difference[lag] =
+        2 * (autocorrelationZero - real[lag]) - prefixEnergy[lag];
     }
 
-    normalizedDifference[0] = 1;
-    let cumulative = 0;
-    for (let tau = 1; tau <= maxLag; tau += 1) {
-      cumulative += difference[tau];
-      normalizedDifference[tau] =
-        cumulative > 0 ? (difference[tau] * tau) / cumulative : 1;
-    }
-
-    const candidateLag = chooseYinLag(
-      normalizedDifference,
-      minLag,
-      maxLag,
-      threshold,
-    );
-    if (candidateLag < 0) {
-      reportProgress(frame, frameCount, onProgress);
-      continue;
-    }
-
-    const refinedLag = parabolicMinimum(
-      normalizedDifference,
-      candidateLag,
-      minLag,
-      maxLag,
-    );
-    const probability = clamp01(1 - normalizedDifference[candidateLag]);
-    confidence[frame] = probability;
-
-    if (probability >= minConfidence) {
-      const hz = sampleRate / refinedLag;
-      if (hz >= minHz && hz <= maxHz) {
-        f0[frame] = hz;
+    yin.fill(0);
+    let cumulativeDifference = 0;
+    for (let lag = 1; lag <= maxPeriod; lag += 1) {
+      cumulativeDifference += difference[lag];
+      if (lag >= minPeriod) {
+        const cumulativeMean = cumulativeDifference / lag;
+        yin[lag - minPeriod] =
+          cumulativeMean > 1e-15 ? difference[lag] / cumulativeMean : 0;
       }
     }
 
-    reportProgress(frame, frameCount, onProgress);
+    const candidates = findCandidates(
+      yin,
+      minPeriod,
+      sampleRate,
+      minHz,
+      maxHz,
+      noTroughProbability,
+      betaProbabilities,
+      boltzmannCache,
+    );
+
+    const totalCandidateProbability = Math.min(
+      1,
+      candidates.reduce((sum, candidate) => sum + candidate.probability, 0),
+    );
+    candidates.sort((a, b) => b.probability - a.probability);
+    frames[frameIndex] = {
+      candidates: candidates.slice(0, maxCandidates),
+      probability: totalCandidateProbability,
+      rms: frameRms,
+    };
+
+    reportProgress(frameIndex, frameCount, 0.82, onProgress);
   }
 
-  medianSmoothF0(f0, 5);
-  removeShortVoicedRuns(f0, 3);
+  const noiseFloor = percentile(rmsValues, 0.2);
+  const silenceThreshold = Math.max(silenceRms, noiseFloor * 0.8);
+  for (const frame of frames) {
+    if (frame.rms < silenceThreshold) {
+      frame.candidates = [];
+      frame.probability = 0;
+    }
+  }
+
+  const pitchBins =
+    Math.floor(12 * (1 / resolution) * Math.log2(maxHz / minHz)) + 1;
+  const hopSec = hopSize / sampleRate;
+  const maxStepSemitones = Math.max(
+    0.75,
+    (Math.round(maxTransitionRate * 12 * hopSec) * (1 / resolution) + 1) /
+      (2 * (1 / resolution)),
+  );
+  const switchLog = Math.log(0.0003);
+  const stayVoicedLog = Math.log(1 - switchProbability);
+  const stayUnvoicedLog = Math.log(1 - switchProbability);
+  const stride = maxCandidates + 1;
+  const backPointers = new Uint8Array(frameCount * stride).fill(255);
+  const path = new Uint8Array(frameCount);
+
+  let previousScores = null;
+  let previousHz = null;
+
+  for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
+    const frame = frames[frameIndex];
+    const candidates = frame.candidates;
+    const stateCount = candidates.length + 1;
+    const scores = new Float64Array(stateCount);
+    const unvoicedEmission = Math.log(
+      Math.max(1e-9, (1 - frame.probability) / pitchBins),
+    );
+
+    let bestUnvoicedScore = Number.NEGATIVE_INFINITY;
+    let bestUnvoicedBack = 255;
+
+    if (!previousScores) {
+      scores[0] = unvoicedEmission;
+    } else {
+      for (let previousState = 0; previousState < previousScores.length; previousState += 1) {
+        const transition =
+          previousState === 0 ? stayUnvoicedLog : switchLog;
+        const score =
+          previousScores[previousState] + transition + unvoicedEmission;
+        if (score > bestUnvoicedScore) {
+          bestUnvoicedScore = score;
+          bestUnvoicedBack = previousState;
+        }
+      }
+      scores[0] = bestUnvoicedScore;
+      backPointers[frameIndex * stride] = bestUnvoicedBack;
+    }
+
+    for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex += 1) {
+      const candidate = candidates[candidateIndex];
+      const emission = Math.log(Math.max(1e-9, candidate.probability));
+      let bestScore = Number.NEGATIVE_INFINITY;
+      let bestBack = 255;
+
+      if (!previousScores) {
+        bestScore = emission;
+      } else {
+        for (let previousState = 0; previousState < previousScores.length; previousState += 1) {
+          let transition;
+          if (previousState === 0) {
+            transition = switchLog;
+          } else {
+            const previousFrequency = previousHz[previousState - 1];
+            const deltaSemitones = Math.abs(
+              12 * Math.log2(candidate.hz / previousFrequency),
+            );
+            if (deltaSemitones > maxStepSemitones) continue;
+            transition =
+              stayVoicedLog +
+              Math.log(
+                Math.max(
+                  1e-6,
+                  1 - deltaSemitones / (maxStepSemitones + 0.6),
+                ),
+              );
+          }
+
+          const score =
+            previousScores[previousState] + transition + emission;
+          if (score > bestScore) {
+            bestScore = score;
+            bestBack = previousState;
+          }
+        }
+      }
+
+      scores[candidateIndex + 1] = bestScore;
+      backPointers[frameIndex * stride + candidateIndex + 1] = bestBack;
+    }
+
+    previousScores = scores;
+    previousHz = new Float32Array(candidates.length);
+    for (let index = 0; index < candidates.length; index += 1) {
+      previousHz[index] = candidates[index].hz;
+    }
+    reportProgress(frameIndex, frameCount, 0.18, onProgress, 0.82);
+  }
+
+  let finalState = 0;
+  for (let state = 1; state < previousScores.length; state += 1) {
+    if (previousScores[state] > previousScores[finalState]) finalState = state;
+  }
+
+  let state = finalState;
+  for (let frameIndex = frameCount - 1; frameIndex >= 0; frameIndex -= 1) {
+    path[frameIndex] = state;
+    const back = backPointers[frameIndex * stride + state];
+    if (back === 255) break;
+    state = back;
+  }
+
+  const f0 = new Float32Array(frameCount);
+  const confidence = new Float32Array(frameCount);
+  const rms = new Float32Array(frameCount);
+  f0.fill(Number.NaN);
+
+  for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
+    const frame = frames[frameIndex];
+    rms[frameIndex] = frame.rms;
+    const stateForFrame = path[frameIndex];
+    if (stateForFrame === 0) continue;
+    const candidate = frame.candidates[stateForFrame - 1];
+    if (!candidate) continue;
+    f0[frameIndex] = candidate.hz;
+    confidence[frameIndex] = clamp01(1 - candidate.cmnd);
+  }
+
   onProgress(1);
 
   return {
@@ -155,7 +291,7 @@ export function detectPitch(samples, options = {}, onProgress = () => {}) {
     confidence,
     rms,
     frameCount,
-    hopSec: hopSize / sampleRate,
+    hopSec,
     sampleRate,
     frameSize,
     minHz,
@@ -228,110 +364,193 @@ export function nextPowerOfTwo(value) {
   return result;
 }
 
-function chooseYinLag(values, minLag, maxLag, threshold) {
-  for (let lag = minLag; lag <= maxLag; lag += 1) {
-    const value = values[lag];
-    const previous = values[lag - 1];
-    const next = values[lag + 1] ?? Number.POSITIVE_INFINITY;
-    if (value < threshold && value <= previous && value <= next) {
-      return lag;
-    }
-  }
-
-  let bestLag = -1;
-  let bestValue = 0.32;
-  for (let lag = minLag; lag <= maxLag; lag += 1) {
-    if (values[lag] < bestValue) {
-      bestValue = values[lag];
-      bestLag = lag;
-    }
-  }
-  return bestLag;
-}
-
-function parabolicMinimum(values, index, min, max) {
-  if (index <= min || index >= max) return index;
-
-  const left = values[index - 1];
-  const center = values[index];
-  const right = values[index + 1];
-  const denominator = left - 2 * center + right;
-  if (!Number.isFinite(denominator) || Math.abs(denominator) < 1e-12) {
-    return index;
-  }
-
-  const offset = (0.5 * (left - right)) / denominator;
-  return index + Math.max(-0.5, Math.min(0.5, offset));
-}
-
-function medianSmoothF0(f0, radius) {
-  const source = f0.slice();
-  const neighbors = [];
-
-  for (let index = 0; index < source.length; index += 1) {
-    if (!Number.isFinite(source[index])) continue;
-    neighbors.length = 0;
-
-    for (
-      let neighbor = Math.max(0, index - radius);
-      neighbor <= Math.min(source.length - 1, index + radius);
-      neighbor += 1
+function findCandidates(
+  yin,
+  minPeriod,
+  sampleRate,
+  minHz,
+  maxHz,
+  noTroughProbability,
+  betaProbabilities,
+  boltzmannCache,
+) {
+  const troughs = [];
+  for (let index = 0; index < yin.length; index += 1) {
+    if (index === 0) {
+      if (yin[0] < yin[1]) troughs.push(0);
+    } else if (
+      index < yin.length - 1 &&
+      yin[index] < yin[index - 1] &&
+      yin[index] <= yin[index + 1]
     ) {
-      if (Number.isFinite(source[neighbor])) {
-        neighbors.push(source[neighbor]);
-      }
-    }
-
-    if (neighbors.length >= 3) {
-      neighbors.sort((a, b) => a - b);
-      f0[index] = neighbors[(neighbors.length - 1) >> 1];
+      troughs.push(index);
     }
   }
-}
+  if (!troughs.length) return [];
 
-function removeShortVoicedRuns(f0, minimumFrames) {
-  let start = 0;
-  while (start < f0.length) {
-    if (!Number.isFinite(f0[start])) {
-      start += 1;
+  let globalMinimum = troughs[0];
+  for (const index of troughs) {
+    if (yin[index] < yin[globalMinimum]) globalMinimum = index;
+  }
+
+  const candidates = [];
+  let noTroughMass = 0;
+
+  for (let thresholdIndex = 0; thresholdIndex < N_THRESHOLDS; thresholdIndex += 1) {
+    const threshold = (thresholdIndex + 1) / N_THRESHOLDS;
+    const eligible = [];
+    for (const index of troughs) {
+      if (yin[index] < threshold) eligible.push(index);
+    }
+    const betaProbability = betaProbabilities[thresholdIndex];
+
+    if (eligible.length === 0) {
+      noTroughMass += noTroughProbability * betaProbability;
       continue;
     }
 
-    let end = start;
-    while (end + 1 < f0.length && Number.isFinite(f0[end + 1])) {
-      end += 1;
+    const normalization = boltzmannNormalization(
+      eligible.length - 1,
+      boltzmannCache,
+    );
+    for (let rank = 0; rank < eligible.length; rank += 1) {
+      const prior = Math.exp(-BOLTZMANN_LAMBDA * rank) / normalization;
+      addCandidate(
+        candidates,
+        eligible[rank],
+        yin,
+        minPeriod,
+        sampleRate,
+        minHz,
+        maxHz,
+        betaProbability * prior,
+      );
     }
-    if (end - start + 1 < minimumFrames) {
-      f0.fill(Number.NaN, start, end + 1);
+  }
+
+  if (noTroughMass > 0) {
+    addCandidate(
+      candidates,
+      globalMinimum,
+      yin,
+      minPeriod,
+      sampleRate,
+      minHz,
+      maxHz,
+      noTroughMass,
+    );
+  }
+
+  return candidates;
+}
+
+function addCandidate(
+  candidates,
+  lagIndex,
+  yin,
+  minPeriod,
+  sampleRate,
+  minHz,
+  maxHz,
+  probability,
+) {
+  if (!(probability > 0)) return;
+
+  let shift = 0;
+  if (lagIndex > 0 && lagIndex < yin.length - 1) {
+    const left = yin[lagIndex - 1];
+    const center = yin[lagIndex];
+    const right = yin[lagIndex + 1];
+    const denominator = left - 2 * center + right;
+    if (Math.abs(denominator) > 1e-12) {
+      shift = clamp(
+        (0.5 * (left - right)) / denominator,
+        -PARABOLIC_RADIUS,
+        PARABOLIC_RADIUS,
+      );
     }
-    start = end + 1;
+  }
+
+  const period = minPeriod + lagIndex + shift;
+  const hz = sampleRate / period;
+  if (hz < minHz || hz > maxHz) return;
+
+  const duplicate = candidates.find(
+    (candidate) => Math.abs(Math.log2(candidate.hz / hz)) < 0.004,
+  );
+  if (duplicate) {
+    duplicate.probability += probability;
+  } else {
+    candidates.push({
+      hz,
+      probability,
+      cmnd: Math.max(0, yin[lagIndex]),
+    });
   }
 }
 
+function makeBetaBinProbabilities() {
+  const probabilities = new Float64Array(N_THRESHOLDS);
+  let previous = 0;
+  for (let index = 0; index < N_THRESHOLDS; index += 1) {
+    const threshold = (index + 1) / N_THRESHOLDS;
+    const complement = 1 - threshold;
+    const cumulative =
+      1 - 19 * complement ** 18 + 18 * complement ** 19;
+    probabilities[index] = Math.max(0, cumulative - previous);
+    previous = cumulative;
+  }
+  return probabilities;
+}
+
+function boltzmannNormalization(maxRank, cache) {
+  let value = cache.get(maxRank);
+  if (value) return value;
+  value = 0;
+  for (let rank = 0; rank <= maxRank; rank += 1) {
+    value += Math.exp(-BOLTZMANN_LAMBDA * rank);
+  }
+  cache.set(maxRank, value);
+  return value;
+}
+
+function percentile(values, fraction) {
+  if (!values.length) return 0;
+  const sorted = Float32Array.from(values).sort();
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))];
+}
+
 function validateOptions(options) {
-  const { sampleRate, frameSize, hopSize, minHz, maxHz, threshold } = options;
+  const { sampleRate, frameSize, hopSize, minHz, maxHz, resolution } = options;
   if (!Number.isFinite(sampleRate) || sampleRate < 4000) {
     throw new Error("Analysis sample rate must be at least 4000 Hz.");
   }
-  if (!Number.isInteger(frameSize) || (frameSize & (frameSize - 1)) !== 0) {
-    throw new Error("Frame size must be a power of two.");
-  }
-  if (!Number.isInteger(hopSize) || hopSize < 1 || hopSize >= frameSize) {
-    throw new Error("Hop size must be a positive integer below frame size.");
+  if (!(frameSize > 16) || hopSize < 1 || hopSize >= frameSize) {
+    throw new Error("Invalid frame or hop size.");
   }
   if (!(minHz > 0) || !(maxHz > minHz) || maxHz >= sampleRate / 2) {
     throw new Error("Invalid pitch range.");
   }
-  if (!(threshold > 0) || threshold > 1) {
-    throw new Error("YIN threshold must be between 0 and 1.");
+  if (!(resolution > 0) || resolution > 0.5) {
+    throw new Error("Pitch resolution must be between 0 and 0.5 semitones.");
   }
 }
 
-function reportProgress(frame, frameCount, onProgress) {
-  if (frame % 25 !== 0 && frame !== frameCount - 1) return;
-  onProgress((frame + 1) / frameCount);
+function reportProgress(
+  frame,
+  frameCount,
+  interval,
+  onProgress,
+  offset = 0,
+) {
+  if (frame % 50 !== 0 && frame !== frameCount - 1) return;
+  onProgress(offset + ((frame + 1) / frameCount) * interval);
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
 }
 
 function clamp01(value) {
-  return Math.max(0, Math.min(1, value));
+  return clamp(value, 0, 1);
 }

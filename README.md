@@ -66,13 +66,13 @@ npm run build
 
 ## 音高检测
 
-Web 版按以下流程运行：
+Web 版现在与桌面版使用同一套分析参数和概率跟踪思路：
 
 1. 使用 `AudioContext.decodeAudioData()` 解码文件。
-2. 通过 16 kHz 单声道 `OfflineAudioContext` 做带宽限制和下采样。
-3. 在 Web Worker 中以 2048 点窗口、20 ms 帧距运行 YIN。
-4. 使用 FFT 计算自相关，把逐帧差值函数降到可用于长录音的复杂度。
-5. 对结果做中值平滑和极短有声段清理，输出 F0、置信度和 RMS。
+2. 在音频的原生解码采样率下转成单声道，不做 16 kHz 降采样。
+3. 在 Web Worker 中以 2048 点窗口、512 点帧距计算 YIN 差值函数。
+4. 用 FFT 计算自相关，并为每一帧生成多个基频候选及概率。
+5. 用连续性约束和八度跳变惩罚执行 Viterbi 解码，输出连续 F0、置信度和 RMS。
 
 默认检测范围为 65–1100 Hz（约 C2–C6）。这是单声部工具，适合人声、哼唱与持续音；强烈伴奏、多人同时说话、气声和极低信噪比可能产生八度跳变或断点。
 
@@ -83,7 +83,7 @@ npm test
 npm run build
 ```
 
-测试覆盖音名与音分换算、YIN 对多种频率和富谐波信号的检测、SRT/VTT 解析、字幕统计、CSV 转义。
+测试覆盖音名与音分换算、多频率与富谐波信号、带颤音和背景噪声的连续音高、SRT/VTT 解析、字幕统计、CSV 转义。
 
 ## 项目结构
 
@@ -123,7 +123,6 @@ voice-memo-pitch-viewer/
 
 - Web Audio API
 - `AudioContext.decodeAudioData`
-- `OfflineAudioContext`
 - ES Modules 和 Module Worker
 - Canvas 2D
 
