@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { detectPitch, nextPowerOfTwo } from "../src/pitch.js";
+
+const sampleRate = 16000;
+
+test("finds common monophonic pitch frequencies", () => {
+  for (const hz of [82.41, 110, 220, 261.63, 440, 880]) {
+    const samples = sineWave(hz, 1.6, sampleRate, 0.38);
+    const result = detectPitch(samples, { sampleRate });
+    const voiced = [...result.f0].filter(Number.isFinite);
+
+    assert.ok(voiced.length > result.frameCount * 0.8, `${hz} Hz should be voiced`);
+    const average = voiced.reduce((sum, value) => sum + value, 0) / voiced.length;
+    const relativeError = Math.abs(average - hz) / hz;
+    assert.ok(relativeError < 0.012, `${hz} Hz was detected as ${average.toFixed(2)} Hz`);
+  }
+});
+
+test("handles a harmonic-rich voice-like signal", () => {
+  const fundamental = 196;
+  const samples = new Float32Array(sampleRate * 1.5);
+  for (let index = 0; index < samples.length; index += 1) {
+    const phase = (2 * Math.PI * fundamental * index) / sampleRate;
+    samples[index] =
+      0.24 * Math.sin(phase) +
+      0.12 * Math.sin(phase * 2 + 0.4) +
+      0.07 * Math.sin(phase * 3 + 0.8);
+  }
+
+  const result = detectPitch(samples, { sampleRate });
+  const voiced = [...result.f0].filter(Number.isFinite);
+  const average = voiced.reduce((sum, value) => sum + value, 0) / voiced.length;
+  assert.ok(Math.abs(average - fundamental) / fundamental < 0.012);
+});
+
+test("leaves silence unvoiced", () => {
+  const result = detectPitch(new Float32Array(sampleRate), { sampleRate });
+  assert.equal(
+    [...result.f0].filter(Number.isFinite).length,
+    0,
+  );
+});
+
+test("returns frame timing metadata", () => {
+  const result = detectPitch(sineWave(220, 0.5, sampleRate), {
+    sampleRate,
+    hopSize: 320,
+  });
+  assert.equal(result.sampleRate, sampleRate);
+  assert.equal(result.hopSec, 0.02);
+  assert.equal(result.duration, 0.5);
+  assert.equal(nextPowerOfTwo(3000), 4096);
+});
+
+function sineWave(hz, duration, rate, amplitude) {
+  const samples = new Float32Array(Math.floor(rate * duration));
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = amplitude * Math.sin((2 * Math.PI * hz * index) / rate);
+  }
+  return samples;
+}

@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="在浏览器里查看语音备忘录的音高、音符与 subtitles，音频全程不上传。"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="theme-color" content="#0a1114" />
+    <title>VoiceMemo Pitch Viewer — 看见声音的走向</title>
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="VoiceMemo Pitch Viewer 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 46 46" role="img">
+            <path d="M8 27c4.8-15.5 9.3 18.4 14.4-5.5 4-18.4 7.5 13.9 15.6-7.8" />
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>VoiceMemo <em>Pitch Viewer</em></strong>
+          <span>LOCAL PITCH WORKBENCH</span>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <span class="privacy-badge">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M6.8 8V6.4a3.2 3.2 0 0 1 6.4 0V8M5.5 8h9v7.3h-9z" />
+          </svg>
+          音频不出本机
+        </span>
+        <button class="icon-button" id="helpButton" type="button" aria-label="打开使用说明">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="7.2"></circle>
+            <path d="M7.8 7.5a2.4 2.4 0 1 1 3.5 2.2c-.8.4-1.3.8-1.3 1.8M10 14.5v.1"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <section class="toolbar" aria-label="文件与导出操作">
+        <div class="source-actions">
+          <button class="button button-primary" id="openAudioButton" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 13V3m0 0L6.5 6.5M10 3l3.5 3.5M3.5 12.5v3h13v-3" />
+            </svg>
+            <span>打开录音</span>
+            <kbd>⌘ O</kbd>
+          </button>
+          <button class="button button-quiet" id="openSubtitleButton" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2.5" y="4.5" width="15" height="11" rx="2"></rect>
+              <path d="M5.2 8h4M5.2 11.5h2.7M10.7 8h4.1M12.8 11.5h2"></path>
+            </svg>
+            导入字幕
+          </button>
+        </div>
+
+        <div class="file-summary">
+          <span class="status-orb" id="fileStatusOrb" aria-hidden="true"></span>
+          <span class="file-summary-copy">
+            <strong id="fileName">尚未载入录音</strong>
+            <span id="fileSubtitle">拖入文件，或先用一段合成示例体验</span>
+          </span>
+        </div>
+
+        <div class="export-actions">
+          <button class="button button-quiet" id="exportPitchButton" type="button" disabled>
+            导出音高 CSV
+          </button>
+          <button class="button button-quiet" id="exportSubtitleButton" type="button" disabled>
+            导出字幕统计
+          </button>
+        </div>
+      </section>
+
+      <section class="stage-grid">
+        <article class="panel chart-panel">
+          <header class="panel-header chart-header">
+            <div>
+              <p class="eyebrow">PITCH CONTOUR <span id="chartRangeLabel">—</span></p>
+              <h1>听见旋律，也看见音高。</h1>
+            </div>
+            <div class="chart-actions">
+              <button class="icon-button" id="zoomOutButton" type="button" aria-label="缩小时间轴" disabled>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10" /></svg>
+              </button>
+              <button class="icon-button" id="zoomInButton" type="button" aria-label="放大时间轴" disabled>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5v10M5 10h10" /></svg>
+              </button>
+              <button class="button button-tiny" id="fitButton" type="button" disabled>适应全曲</button>
+            </div>
+          </header>
+
+          <div class="chart-frame" id="chartFrame">
+            <canvas
+              id="pitchChart"
+              tabindex="0"
+              role="img"
+              aria-label="音高随时间变化的曲线图。可滚轮缩放、拖动平移、点击跳转播放。"
+            ></canvas>
+            <div class="chart-tooltip" id="chartTooltip" hidden></div>
+
+            <div class="empty-state" id="emptyState">
+              <div class="empty-copy">
+                <p class="eyebrow">START WITH A VOICE MEMO</p>
+                <h2>把一段声音，<br />变成一条可回看的轨迹。</h2>
+                <p class="empty-description">
+                  导入 macOS 语音备忘录导出的 <strong>.m4a</strong>，或常见的
+                  <strong>.wav / .mp3</strong>。音高分析在浏览器内完成，录音不会离开你的设备。
+                </p>
+                <div class="empty-actions">
+                  <button class="button button-primary" id="emptyOpenButton" type="button">选择录音</button>
+                  <button class="button button-text" id="demoButton" type="button">
+                    先看示例
+                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 6 6 4-6 4z" /></svg>
+                  </button>
+                </div>
+                <p class="limit-note">M4A · WAV · MP3&nbsp;&nbsp;/&nbsp;&nbsp;单文件不超过 30 分钟、180 MB</p>
+              </div>
+              <div class="empty-visual" aria-hidden="true">
+                <span class="visual-label">A4 +7c</span>
+                <svg viewBox="0 0 440 170">
+                  <defs>
+                    <linearGradient id="empty-line" x1="0" x2="1">
+                      <stop offset="0" stop-color="#8aaaff" stop-opacity=".26" />
+                      <stop offset=".55" stop-color="#d4ff6a" />
+                      <stop offset="1" stop-color="#78e7d4" stop-opacity=".35" />
+                    </linearGradient>
+                  </defs>
+                  <path class="ghost-grid" d="M0 35h440M0 70h440M0 105h440M0 140h440M70 0v170M140 0v170M210 0v170M280 0v170M350 0v170" />
+                  <path class="ghost-line" d="M0 112c18-1 23-11 36-9 15 2 22 15 35 10 15-6 16-45 34-45 15 0 17 49 35 44 21-7 17-77 37-74 16 2 15 68 35 70 17 2 21-53 40-51 18 1 15 54 37 53 17-1 22-24 39-17 15 7 19 21 34 12 13-8 21-21 38-14 13 5 19 13 40 10" />
+                </svg>
+                <span class="visual-note">C4</span>
+                <span class="visual-note">A4</span>
+                <span class="visual-meter"></span>
+              </div>
+            </div>
+
+            <div class="drop-overlay" id="dropOverlay" hidden>
+              <div>
+                <span class="drop-icon">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 16.5V20h14v-3.5" /></svg>
+                </span>
+                <strong>松手开始分析</strong>
+                <span>M4A / WAV / MP3</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="overview-bar">
+            <span class="overview-label">OVERVIEW</span>
+            <canvas id="overviewChart" aria-label="录音波形概览与字幕区间"></canvas>
+          </div>
+
+          <footer class="chart-footer">
+            <div class="legend">
+              <span><i class="legend-line"></i>F0 音高</span>
+              <span><i class="legend-cue"></i>字幕区间</span>
+              <span><i class="legend-playhead"></i>播放位置</span>
+            </div>
+            <div class="analysis-state">
+              <span id="analysisStatus" role="status">等待音频</span>
+              <span class="progress-track" id="analysisProgress" aria-hidden="true">
+                <span id="analysisProgressBar"></span>
+              </span>
+            </div>
+          </footer>
+        </article>
+
+        <aside class="side-stack" aria-label="当前音高与分析信息">
+          <section class="panel note-panel">
+            <header class="note-header">
+              <p class="eyebrow">NOW <span id="confidenceLabel">静音</span></p>
+              <span class="voice-pill" id="voicingBadge">UNVOICED</span>
+            </header>
+            <div class="note-display">
+              <span class="current-note" id="currentNote">—</span>
+              <span class="current-frequency" id="currentHz">—</span>
+            </div>
+            <div class="note-caption">
+              <span>相对最近半音</span>
+              <strong id="currentCents">—</strong>
+            </div>
+            <div class="tuning-meter" aria-label="音准偏差，左负右正">
+              <span class="meter-center"></span>
+              <span class="meter-marker" id="tuningMarker"></span>
+              <span class="meter-tick tick-one"></span>
+              <span class="meter-tick tick-two"></span>
+              <span class="meter-tick tick-three"></span>
+              <span class="meter-tick tick-four"></span>
+            </div>
+            <div class="meter-scale">
+              <span>−50</span><span>0</span><span>+50 cents</span>
+            </div>
+          </section>
+
+          <section class="panel subtitle-panel">
+            <header class="section-header">
+              <p class="eyebrow">SUBTITLE</p>
+              <button class="text-button" id="subtitleCardButton" type="button">导入 SRT / VTT</button>
+            </header>
+            <blockquote id="subtitleText">导入字幕文件后，这里会跟随播放显示当前语句。</blockquote>
+            <p class="subtitle-stats" id="subtitleStats">字幕与音高会按区间自动汇总。</p>
+          </section>
+
+          <section class="panel details-panel">
+            <p class="eyebrow">ANALYSIS</p>
+            <dl class="details-list">
+              <div><dt>时长</dt><dd id="detailDuration">—</dd></div>
+              <div><dt>解码采样率</dt><dd id="detailSampleRate">—</dd></div>
+              <div><dt>检测音域</dt><dd id="detailPitchRange">C2–C6</dd></div>
+              <div><dt>分析帧率</dt><dd id="detailFrameRate">—</dd></div>
+            </dl>
+            <p class="privacy-note">
+              <span></span>
+              使用 Web Audio 和本地 F0 检测，没有上传接口，也没有分析服务器。
+            </p>
+          </section>
+        </aside>
+      </section>
+
+      <section class="transport" aria-label="播放控制器">
+        <button class="play-button" id="playButton" type="button" aria-label="播放" disabled>
+          <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 9 6-9 6z" /></svg>
+          <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" /></svg>
+        </button>
+        <div class="transport-time" aria-label="播放时间">
+          <strong id="currentTime">00:00.000</strong>
+          <span>/</span>
+          <span id="durationTime">00:00.000</span>
+        </div>
+        <label class="seek-wrap" for="seekBar">
+          <span class="sr-only">播放进度</span>
+          <input id="seekBar" type="range" min="0" max="0" step="1" value="0" disabled />
+        </label>
+        <label class="follow-toggle">
+          <input id="followToggle" type="checkbox" checked />
+          <span class="toggle-track"><span></span></span>
+          <span>跟随播放</span>
+        </label>
+      </section>
+
+      <footer class="app-footer">
+        <span>VOICEMEMO PITCH VIEWER · MIT</span>
+        <span>空格播放 / 暂停&nbsp;&nbsp;·&nbsp;&nbsp;← → 跳转 2 秒&nbsp;&nbsp;·&nbsp;&nbsp;滚轮缩放曲线</span>
+      </footer>
+    </main>
+
+    <audio id="audio" preload="metadata"></audio>
+    <input id="audioInput" type="file" accept=".m4a,.wav,.mp3,audio/mpeg,audio/mp4,audio/wav" hidden />
+    <input id="subtitleInput" type="file" accept=".srt,.vtt,text/vtt" hidden />
+
+    <dialog class="help-dialog" id="helpDialog">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">QUICK GUIDE</p>
+          <h2>三步查看音高</h2>
+        </div>
+        <button class="icon-button" id="closeHelpButton" type="button" aria-label="关闭说明">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+        </button>
+      </div>
+      <ol class="guide-list">
+        <li><span>01</span><div><strong>打开一段录音</strong><p>拖放或选择 M4A、WAV、MP3。解码和 F0 分析都在当前浏览器中完成。</p></div></li>
+        <li><span>02</span><div><strong>播放并观察</strong><p>拖动进度跳转；点击曲线或波形定位；滚轮缩放，拖拽平移，双击恢复全曲。</p></div></li>
+        <li><span>03</span><div><strong>可选导入字幕并导出</strong><p>SRT / VTT 会按时间区间汇总平均音高、音域和有声比例，并支持导出 CSV。</p></div></li>
+      </ol>
+      <div class="dialog-note">
+        <strong>关于精度</strong>
+        <p>这是单声部基频可视化工具，适合人声、哼唱和持续音。强烈伴奏、多人说话、极低信噪比或气声可能产生八度跳变或断点。</p>
+      </div>
+      <button class="button button-primary dialog-close" id="closeHelpFooter" type="button">开始使用</button>
+    </dialog>
+
+    <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+  </body>
+</html>

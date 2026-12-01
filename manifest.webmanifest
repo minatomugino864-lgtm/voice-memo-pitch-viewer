@@ -1,0 +1,17 @@
+{
+  "name": "VoiceMemo Pitch Viewer",
+  "short_name": "Pitch Viewer",
+  "description": "Local-first pitch and subtitle workbench for voice memos.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#071013",
+  "theme_color": "#071013",
+  "icons": [
+    {
+      "src": "./assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
