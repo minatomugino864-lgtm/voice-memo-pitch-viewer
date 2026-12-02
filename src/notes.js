@@ -51,12 +51,16 @@ export function formatCents(cents) {
 
 export function formatDuration(seconds, includeMilliseconds = true) {
   if (!Number.isFinite(seconds) || seconds < 0) return "00:00.000";
-  const wholeMinutes = Math.floor(seconds / 60);
-  const remaining = seconds - wholeMinutes * 60;
+  const totalMilliseconds = Math.round(seconds * 1000);
+  const wholeMinutes = Math.floor(totalMilliseconds / 60000);
+  const remainingMilliseconds =
+    totalMilliseconds - wholeMinutes * 60000;
   const minutes = String(wholeMinutes).padStart(2, "0");
+  const wholeSeconds = Math.floor(remainingMilliseconds / 1000);
+  const milliseconds = remainingMilliseconds % 1000;
   const secondsValue = includeMilliseconds
-    ? remaining.toFixed(3).padStart(6, "0")
-    : String(Math.floor(remaining)).padStart(2, "0");
+    ? `${String(wholeSeconds).padStart(2, "0")}.${String(milliseconds).padStart(3, "0")}`
+    : String(wholeSeconds).padStart(2, "0");
   return `${minutes}:${secondsValue}`;
 }
 

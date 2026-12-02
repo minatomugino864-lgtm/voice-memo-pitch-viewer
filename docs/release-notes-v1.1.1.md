@@ -8,6 +8,8 @@ This release fixes the remaining “missing passage” failure in the Web pitch 
 
 - Removed the second-stage adaptive silence floor that could discard quiet but continuous voiced frames after a louder passage.
 - Added a regression signal that deliberately places a quiet harmonic voice after loud noise.
+- Decode preview and analysis audio at a consistent 48 kHz instead of inheriting the device output rate.
+- Fixed the `09:60.000` duration-label rollover at the ten-minute boundary.
 - Made both Viterbi switch weights explicit and validated.
 - Raised clean speech, singing and humming recall from roughly 90–97% to **98.9–100%** on the seven-sample public benchmark.
 - Kept the Web analysis browser-local: no upload endpoint, no cloud analysis service and no runtime npm dependencies.

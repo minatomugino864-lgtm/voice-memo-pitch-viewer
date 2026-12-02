@@ -7,10 +7,13 @@
 - removed the second-stage adaptive silence gate that could discard quiet but continuous voiced frames after a louder passage
 - added a regression test that forces a quiet harmonic voice to follow a loud noise-only passage
 - raised clean speech, singing and humming recall from roughly 90–97% to 98.9–100% on the public benchmark corpus while retaining low pitch error
+- decode both the Web preview and pitch analysis at a consistent 48 kHz instead of inheriting the output device sample rate
+- corrected minute rollover in duration labels, including the previous `09:60.000` display at the ten-minute boundary
 
 ### Changed
 
 - made both Viterbi switch weights explicit and validated
+- added regression coverage for the ten-minute duration boundary
 - updated the public benchmark report and release documentation with the corrected measurements
 
 ## 1.1.0 — 2026-12-01

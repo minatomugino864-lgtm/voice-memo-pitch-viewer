@@ -10,7 +10,7 @@ The Web application is intended to replace the desktop application for normal us
 | Capability | Desktop behavior | Web behavior | Status |
 | --- | --- | --- | --- |
 | Open audio | Native file picker and drag/drop for `.m4a`, `.wav`, `.mp3` | File picker and drag/drop for the same extensions through the File API | Equivalent |
-| Local processing | Audio and `librosa.pyin` run in the Python process | Audio decodes with Web Audio and F0 analysis runs in a module Web Worker | Equivalent |
+| Local processing | Audio and `librosa.pyin` run in the Python process | Audio decodes at 48 kHz with offline Web Audio and F0 analysis runs in a module Web Worker | Equivalent |
 | Pitch range | C2–C6, 65–1,100 Hz | C2–C6, 65–1,100 Hz | Equivalent |
 | Frame timing | 2048-sample frame, 512-sample hop at the decoded sample rate | 2048-sample frame, 512-sample hop at the decoded sample rate | Equivalent |
 | Pitch tracking | `librosa.pyin` with continuity-aware decoding | Multi-candidate pYIN-style tracker with continuity-aware Viterbi decoding | Equivalent target; independently benchmarked |

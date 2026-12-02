@@ -35,6 +35,8 @@ test("names notes and calculates cents", () => {
 test("formats durations and tuning values", () => {
   assert.equal(formatDuration(65.4321), "01:05.432");
   assert.equal(formatDuration(0), "00:00.000");
+  assert.equal(formatDuration(599.9999), "10:00.000");
+  assert.equal(formatDuration(65.9999, false), "01:06");
   assert.equal(formatClock(3661), "1:01:01");
   assert.equal(formatCents(7.4), "+7 cents");
   assert.equal(formatCents(-3.1), "-3 cents");

@@ -1,3 +1,5 @@
+import { DEFAULT_ANALYSIS_SAMPLE_RATE } from "./pitch.js";
+
 export const MAX_FILE_BYTES = 180 * 1024 * 1024;
 export const MAX_DURATION_SECONDS = 30 * 60;
 export const SUPPORTED_AUDIO_EXTENSIONS = [".m4a", ".wav", ".mp3"];
@@ -29,12 +31,17 @@ export function validateAudioFile(file) {
 export async function decodeAudioFile(file) {
   validateAudioFile(file);
 
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) {
+  const OfflineAudioContextClass =
+    window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OfflineAudioContextClass) {
     throw new AudioDecodeError("当前浏览器不支持 Web Audio。请使用最新版 Chrome、Edge 或 Safari。");
   }
 
-  const decodeContext = new AudioContextClass();
+  const decodeContext = new OfflineAudioContextClass(
+    1,
+    1,
+    DEFAULT_ANALYSIS_SAMPLE_RATE,
+  );
   let decoded;
 
   try {
@@ -46,8 +53,6 @@ export async function decodeAudioFile(file) {
         ? "如果文件来自 iCloud 语音备忘录，请先确认它已完整下载。"
         : "文件可能损坏，或使用了浏览器不支持的编码。";
     throw new AudioDecodeError(`无法解码这段音频。${hint}`, { cause: error });
-  } finally {
-    await decodeContext.close().catch(() => {});
   }
 
   if (!decoded.length || decoded.duration <= 0) {
