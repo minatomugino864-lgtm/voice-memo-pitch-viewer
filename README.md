@@ -83,6 +83,8 @@ npm run benchmark
 
 当前公开测试集的清晰朗读、歌声和哼唱样本召回率为 98.9–100%，音高 MAE 约 2.5–2.6 cents。此前造成大段连续人声消失的两层静音门限已经移除；噪声历史录音仍是最弱场景，结果和限制公开记录在 [pitch benchmark](docs/pitch-benchmark.md)。
 
+iPhone 语音备忘录的 AAC 容器可能省略编码器起始填充信息。Web 端会读取 MP4 容器并去除 QuickTime 隐式 `2112` 个 priming 样本；如果文件已有 edit list、`iTunSMPB` 或 AAC roll 信息，则不会重复裁剪。这样时间轴与 macOS 本地解码保持一致。
+
 这是单声部可视化工具，不是专业声乐评分、医学诊断或自动转写工具。强烈伴奏、多人同时说话和极低信噪比音频仍可能产生断点或八度跳变。
 
 ## 隐私

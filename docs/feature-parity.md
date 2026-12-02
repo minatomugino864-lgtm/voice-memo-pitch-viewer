@@ -11,6 +11,7 @@ The Web application is intended to replace the desktop application for normal us
 | --- | --- | --- | --- |
 | Open audio | Native file picker and drag/drop for `.m4a`, `.wav`, `.mp3` | File picker and drag/drop for the same extensions through the File API | Equivalent |
 | Local processing | Audio and `librosa.pyin` run in the Python process | Audio decodes at 48 kHz with offline Web Audio and F0 analysis runs in a module Web Worker | Equivalent |
+| M4A timing | macOS AudioToolbox trims the container's encoder delay | Web parses MP4 timing metadata and applies QuickTime's implicit 2112-sample AAC priming only when no explicit trim metadata exists | Equivalent |
 | Pitch range | C2–C6, 65–1,100 Hz | C2–C6, 65–1,100 Hz | Equivalent |
 | Frame timing | 2048-sample frame, 512-sample hop at the decoded sample rate | 2048-sample frame, 512-sample hop at the decoded sample rate | Equivalent |
 | Pitch tracking | `librosa.pyin` with continuity-aware decoding | Multi-candidate pYIN-style tracker with continuity-aware Viterbi decoding | Equivalent target; independently benchmarked |
@@ -40,7 +41,8 @@ The desktop `TranscriptAligner` class in the original source is an extension poi
 ## Verification
 
 - Desktop regression tests: `13 passed` (including a macOS M4A decode test).
-- Web automated tests: `19 passed`.
+- Web automated tests: `27 passed`, including synthetic MP4 timing metadata and AAC priming integration cases.
 - Public corpus: seven redistributable recordings with `librosa.pyin` references; all declared thresholds pass.
 - Real Web interaction: speech and singing files loaded in a Chromium session; playback, seek, curve, note readout, mobile viewport and responsive layout were exercised.
+- Real M4A recovery: a private 4m14.6s iPhone Voice Memo now reports the same `254.633 s` duration in Web and desktop; playback seeking is mapped across the browser's retained AAC priming.
 - Packaged macOS app: ZIP extracted, ad-hoc signature verified, app launched, and the M4A test exercised the system codec path.

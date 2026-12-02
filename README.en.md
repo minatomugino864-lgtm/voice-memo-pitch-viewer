@@ -83,6 +83,8 @@ npm run benchmark
 
 Clean speech, singing and humming currently retain 98.9–100% of reference-voiced frames, with 2.5–2.6 cents MAE. The second-stage silence gate that could erase a quiet continuous passage has been removed. The noisy historical sample remains the weakest case and is documented openly in [the benchmark report](docs/pitch-benchmark.md).
 
+iPhone Voice Memos can omit AAC encoder-delay information from the MP4 container. The Web app reads the container and removes QuickTime's implicit 2112 priming samples when no edit list, `iTunSMPB` entry or AAC roll group already describes the delay. This keeps the browser timeline aligned with macOS decoding without double-trimming explicit metadata.
+
 This is a monophonic visualization tool, not a professional vocal score, medical diagnostic or automatic transcription system. Strong accompaniment, overlapping speakers and very low SNR can still produce gaps or octave jumps.
 
 ## Privacy

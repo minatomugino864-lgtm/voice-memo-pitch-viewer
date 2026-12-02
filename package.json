@@ -1,6 +1,6 @@
 {
   "name": "voice-memo-pitch-viewer",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "type": "module",
   "description": "A local-first browser workbench for pitch, notes and subtitle timing.",

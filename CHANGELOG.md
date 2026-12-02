@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.2 — 2026-12-02
+
+### Fixed
+
+- strip the 2112-sample implicit AAC priming from Apple MP4/M4A files when the container has no edit list, `iTunSMPB` metadata or AAC roll sample group
+- avoid double-trimming files whose edit list or gapless metadata is already honoured by the browser
+- map playback time to the trimmed analysis timeline so seeking, the playhead and current-note readout stay aligned
+
+### Verified
+
+- a private 4m14.6s iPhone Voice Memo changed from the browser's untrimmed `254.677 s` timeline to the desktop-compatible `254.633 s` timeline
+- after container correction, the real-recording pitch curves aligned at zero frame shift with a 2.54-cent median error; 97.41% of jointly voiced frames were within 25 cents
+- added synthetic MP4 container tests for implicit priming, edit lists, `iTunSMPB` and AAC roll groups
+
 ## 1.1.1 — 2026-12-02
 
 ### Fixed

@@ -1,4 +1,5 @@
 import { DEFAULT_ANALYSIS_SAMPLE_RATE } from "./pitch.js";
+import { readMp4AacTiming } from "./mp4.js";
 
 export const MAX_FILE_BYTES = 180 * 1024 * 1024;
 export const MAX_DURATION_SECONDS = 30 * 60;
@@ -43,9 +44,11 @@ export async function decodeAudioFile(file) {
     DEFAULT_ANALYSIS_SAMPLE_RATE,
   );
   let decoded;
+  let mp4Timing = null;
 
   try {
     const bytes = await file.arrayBuffer();
+    mp4Timing = readMp4AacTiming(bytes);
     decoded = await decodeContext.decodeAudioData(bytes);
   } catch (error) {
     const hint =
@@ -63,18 +66,49 @@ export async function decodeAudioFile(file) {
   }
 
   try {
-    const samples = mixToMono(decoded);
+    let samples = mixToMono(decoded);
+    const prepared = applyImplicitMp4Priming(
+      samples,
+      decoded.sampleRate,
+      mp4Timing,
+    );
+    samples = prepared.samples;
 
     return {
       samples,
       sampleRate: decoded.sampleRate,
-      duration: decoded.duration,
+      duration: samples.length / decoded.sampleRate,
+      mediaDuration: decoded.duration,
+      playbackOffset: prepared.playbackOffset,
       channels: decoded.numberOfChannels,
       waveform: buildWaveform(samples, 640),
     };
   } catch (error) {
     throw new AudioDecodeError("无法将音频准备为分析信号。", { cause: error });
   }
+}
+
+export function applyImplicitMp4Priming(samples, sampleRate, timing) {
+  const primingSamples = Math.round(
+    ((timing?.implicitPrimingSamples || 0) * sampleRate) /
+      (timing?.sampleRate || sampleRate),
+  );
+  const expectedFullSamples =
+    ((timing?.declaredSampleCount || 0) * sampleRate) /
+    (timing?.sampleRate || sampleRate);
+  const decodedIncludesPriming =
+    primingSamples > 0 &&
+    samples.length >= expectedFullSamples - 2 &&
+    primingSamples < samples.length;
+
+  if (!decodedIncludesPriming) {
+    return { samples, playbackOffset: 0 };
+  }
+
+  return {
+    samples: samples.slice(primingSamples),
+    playbackOffset: primingSamples / sampleRate,
+  };
 }
 
 function mixToMono(audioBuffer) {

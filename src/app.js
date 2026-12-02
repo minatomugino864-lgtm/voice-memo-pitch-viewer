@@ -83,6 +83,9 @@ const state = {
   waveform: null,
   sampleRate: null,
   duration: 0,
+  mediaDuration: 0,
+  playbackOffset: 0,
+  playbackOffsetSuggestion: 0,
   cues: [],
   stats: [],
   activeCue: -1,
@@ -151,7 +154,7 @@ function bindEvents() {
   dom.followToggle.addEventListener("change", () => {
     chart.setFollow(dom.followToggle.checked);
     if (dom.followToggle.checked) {
-      chart.setPlayhead(dom.audio.currentTime, true);
+      chart.setPlayhead(getPlaybackTime(), true);
     }
   });
 
@@ -169,11 +172,12 @@ function bindEvents() {
   });
 
   dom.audio.addEventListener("loadedmetadata", () => {
-    state.duration = Number.isFinite(dom.audio.duration)
-      ? dom.audio.duration
-      : state.duration;
+    if (Number.isFinite(dom.audio.duration)) {
+      state.mediaDuration = dom.audio.duration;
+    }
+    syncPlaybackTiming();
     setupPlaybackRange();
-    updateTimeDisplay(dom.audio.currentTime || 0);
+    updateTimeDisplay(getPlaybackTime());
   });
   dom.audio.addEventListener("play", () => {
     dom.playButton.classList.add("is-playing");
@@ -184,7 +188,7 @@ function bindEvents() {
     dom.playButton.classList.remove("is-playing");
     dom.playButton.setAttribute("aria-label", "播放");
     cancelAnimationFrame(state.playbackFrame);
-    updateTimeDisplay(dom.audio.currentTime);
+    updateTimeDisplay(getPlaybackTime());
   });
   dom.audio.addEventListener("ended", () => {
     dom.playButton.classList.remove("is-playing");
@@ -192,7 +196,7 @@ function bindEvents() {
     updateTimeDisplay(state.duration);
   });
   dom.audio.addEventListener("timeupdate", () => {
-    if (dom.audio.paused) updateTimeDisplay(dom.audio.currentTime);
+    if (dom.audio.paused) updateTimeDisplay(getPlaybackTime());
   });
   dom.audio.addEventListener("error", () => {
     if (!state.audioUrl) return;
@@ -269,8 +273,11 @@ async function loadAudio(file, { demo = false } = {}) {
     if (loadId !== state.loadId) return;
 
     state.duration = decoded.duration;
+    state.mediaDuration = decoded.mediaDuration;
+    state.playbackOffsetSuggestion = decoded.playbackOffset;
     state.sampleRate = decoded.sampleRate;
     state.waveform = decoded.waveform;
+    syncPlaybackTiming();
     setupPlaybackRange();
     overview.setData({ waveform: state.waveform, cues: state.cues });
     dom.detailDuration.textContent = formatDuration(decoded.duration);
@@ -341,7 +348,7 @@ function startPitchWorker(decoded, loadId) {
       if (state.isDemo) {
         seekTo(0.55);
       } else {
-        updateTimeDisplay(dom.audio.currentTime || 0);
+        updateTimeDisplay(getPlaybackTime());
       }
       stopWorker();
       return;
@@ -450,7 +457,30 @@ function recomputeSubtitleStats() {
     state.stats = [];
   }
   updateExportState();
-  updateSubtitleDisplay(dom.audio.currentTime || 0);
+  updateSubtitleDisplay(getPlaybackTime());
+}
+
+function getPlaybackTime() {
+  const mediaTime = Number.isFinite(dom.audio.currentTime)
+    ? dom.audio.currentTime
+    : 0;
+  return clamp(mediaTime - state.playbackOffset, 0, state.duration || 0);
+}
+
+function syncPlaybackTiming() {
+  const mediaDuration = Number.isFinite(dom.audio.duration)
+    ? dom.audio.duration
+    : state.mediaDuration;
+  const priming = state.playbackOffsetSuggestion;
+  const durationDifference = mediaDuration - state.duration;
+
+  state.mediaDuration = mediaDuration || 0;
+  state.playbackOffset =
+    priming > 0 &&
+    durationDifference > 0.001 &&
+    durationDifference <= priming + 0.02
+      ? Math.min(priming, durationDifference)
+      : 0;
 }
 
 function updateTimeDisplay(time) {
@@ -575,7 +605,7 @@ function seekTo(time) {
   const duration = state.duration || dom.audio.duration || 0;
   const safeTime = clamp(time, 0, duration);
   try {
-    dom.audio.currentTime = safeTime;
+    dom.audio.currentTime = safeTime + state.playbackOffset;
   } catch {
     return;
   }
@@ -586,17 +616,13 @@ function startPlaybackLoop() {
   cancelAnimationFrame(state.playbackFrame);
   const loop = () => {
     if (dom.audio.paused) return;
-    updateTimeDisplay(dom.audio.currentTime);
+    updateTimeDisplay(getPlaybackTime());
     state.playbackFrame = requestAnimationFrame(loop);
   };
   state.playbackFrame = requestAnimationFrame(loop);
 }
 
 function setupPlaybackRange() {
-  const duration = Number.isFinite(dom.audio.duration)
-    ? dom.audio.duration
-    : state.duration;
-  state.duration = duration || state.duration;
   const max = Math.max(0, Math.round(state.duration * 1000));
   dom.seekBar.max = String(max);
   dom.seekBar.disabled = !state.duration;
@@ -678,6 +704,9 @@ function pauseAndResetAudio() {
   dom.audio.removeAttribute("src");
   dom.audio.load();
   state.duration = 0;
+  state.mediaDuration = 0;
+  state.playbackOffset = 0;
+  state.playbackOffsetSuggestion = 0;
   dom.seekBar.max = "0";
   dom.seekBar.value = "0";
   dom.playButton.disabled = true;
@@ -716,7 +745,7 @@ function handleKeyboard(event) {
     event.preventDefault();
     const delta = event.key === "ArrowLeft" ? -1 : 1;
     const jump = event.shiftKey ? 10 : 2;
-    seekTo(dom.audio.currentTime + delta * jump);
+    seekTo(getPlaybackTime() + delta * jump);
   }
 }
 
