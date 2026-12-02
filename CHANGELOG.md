@@ -15,6 +15,7 @@
 - made both Viterbi switch weights explicit and validated
 - added regression coverage for the ten-minute duration boundary
 - updated the public benchmark report and release documentation with the corrected measurements
+- fixed the macOS packaging script so `SHA256SUMS.txt` uses portable basenames instead of runner-specific absolute paths
 
 ## 1.1.0 — 2026-12-01
 
