@@ -23,8 +23,11 @@ export const DEFAULT_PITCH_OPTIONS = Object.freeze({
   maxCandidates: 12,
   noTroughProbability: 0.01,
   switchProbability: 0.01,
+  voicedSwitchProbability: 0.0003,
   maxTransitionRate: 35.92,
   resolution: 0.1,
+  silenceFloorPercentile: 0.2,
+  silenceFloorMultiplier: 0,
 });
 
 const N_THRESHOLDS = 100;
@@ -52,8 +55,11 @@ export function detectPitch(samples, options = {}, onProgress = () => {}) {
     maxCandidates,
     noTroughProbability,
     switchProbability,
+    voicedSwitchProbability,
     maxTransitionRate,
     resolution,
+    silenceFloorPercentile,
+    silenceFloorMultiplier,
   } = config;
 
   const frameCount = Math.max(1, Math.ceil(samples.length / hopSize));
@@ -149,8 +155,11 @@ export function detectPitch(samples, options = {}, onProgress = () => {}) {
     reportProgress(frameIndex, frameCount, 0.82, onProgress);
   }
 
-  const noiseFloor = percentile(rmsValues, 0.2);
-  const silenceThreshold = Math.max(silenceRms, noiseFloor * 0.8);
+  const noiseFloor = percentile(rmsValues, silenceFloorPercentile);
+  const silenceThreshold = Math.max(
+    silenceRms,
+    noiseFloor * silenceFloorMultiplier,
+  );
   for (const frame of frames) {
     if (frame.rms < silenceThreshold) {
       frame.candidates = [];
@@ -166,7 +175,7 @@ export function detectPitch(samples, options = {}, onProgress = () => {}) {
     (Math.round(maxTransitionRate * 12 * hopSec) * (1 / resolution) + 1) /
       (2 * (1 / resolution)),
   );
-  const switchLog = Math.log(0.0003);
+  const switchLog = Math.log(voicedSwitchProbability);
   const stayVoicedLog = Math.log(1 - switchProbability);
   const stayUnvoicedLog = Math.log(1 - switchProbability);
   const stride = maxCandidates + 1;
@@ -529,7 +538,18 @@ function percentile(values, fraction) {
 }
 
 function validateOptions(options) {
-  const { sampleRate, frameSize, hopSize, minHz, maxHz, resolution } = options;
+  const {
+    sampleRate,
+    frameSize,
+    hopSize,
+    minHz,
+    maxHz,
+    resolution,
+    switchProbability,
+    voicedSwitchProbability,
+    silenceFloorPercentile,
+    silenceFloorMultiplier,
+  } = options;
   if (!Number.isFinite(sampleRate) || sampleRate < 4000) {
     throw new Error("Analysis sample rate must be at least 4000 Hz.");
   }
@@ -541,6 +561,18 @@ function validateOptions(options) {
   }
   if (!(resolution > 0) || resolution > 0.5) {
     throw new Error("Pitch resolution must be between 0 and 0.5 semitones.");
+  }
+  if (!(switchProbability > 0) || switchProbability >= 1) {
+    throw new Error("Voicing switch probability must be between 0 and 1.");
+  }
+  if (!(voicedSwitchProbability > 0) || voicedSwitchProbability >= 1) {
+    throw new Error("Pitch switch probability must be between 0 and 1.");
+  }
+  if (!(silenceFloorPercentile >= 0) || silenceFloorPercentile > 1) {
+    throw new Error("Silence floor percentile must be between 0 and 1.");
+  }
+  if (!(silenceFloorMultiplier >= 0) || !Number.isFinite(silenceFloorMultiplier)) {
+    throw new Error("Silence floor multiplier must be a finite non-negative number.");
   }
 }
 

@@ -40,7 +40,7 @@ The desktop `TranscriptAligner` class in the original source is an extension poi
 ## Verification
 
 - Desktop regression tests: `13 passed` (including a macOS M4A decode test).
-- Web automated tests: `18 passed`.
+- Web automated tests: `19 passed`.
 - Public corpus: seven redistributable recordings with `librosa.pyin` references; all declared thresholds pass.
 - Real Web interaction: speech and singing files loaded in a Chromium session; playback, seek, curve, note readout, mobile viewport and responsive layout were exercised.
 - Packaged macOS app: ZIP extracted, ad-hoc signature verified, app launched, and the M4A test exercised the system codec path.

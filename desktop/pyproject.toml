@@ -1,6 +1,6 @@
 [project]
 name = "voice-memo-pitch-viewer-desktop"
-version = "1.1.0"
+version = "1.1.1"
 description = "Offline macOS pitch viewer for voice memos and monophonic audio."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"

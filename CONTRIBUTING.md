@@ -49,6 +49,6 @@ For `src/pitch.js`:
 - report whether changes affect octave errors, latency, or browser CPU usage
 - keep the analysis worker transferable and interruptible
 
-## Legacy desktop code
+## Desktop code
 
-`desktop-legacy/` is archived. Bug fixes are welcome when they are low-risk and accompanied by a clear reason. New features should target the Web version.
+`desktop/` contains the maintained macOS implementation. Changes to shared behavior should keep the Web and desktop workflows aligned; when a browser limitation requires a different implementation, document the user-visible consequence in `docs/feature-parity.md`.

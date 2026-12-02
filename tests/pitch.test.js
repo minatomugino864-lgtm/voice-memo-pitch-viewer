@@ -88,6 +88,53 @@ test("keeps a continuous contour through vibrato and background noise", () => {
   assert.ok(Math.abs(average - 185) / 185 < 0.03);
 });
 
+test("does not silence a quiet continuous voice after a loud passage", () => {
+  const rate = 48000;
+  const duration = 5;
+  const samples = new Float32Array(rate * duration);
+  let seed = 11;
+  const noise = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return (seed / 2 ** 32) * 2 - 1;
+  };
+
+  for (let index = 0; index < samples.length; index += 1) {
+    const time = index / rate;
+    if (time < 1.5) {
+      samples[index] = 0.05 * noise();
+      continue;
+    }
+
+    const phase = 2 * Math.PI * 220 * time;
+    samples[index] =
+      0.012 *
+        (Math.sin(phase) +
+          0.3 * Math.sin(2 * phase + 0.2) +
+          0.12 * Math.sin(3 * phase + 0.5)) +
+      0.001 * noise();
+  }
+
+  const result = detectPitch(samples, { sampleRate: rate });
+  const startFrame = Math.ceil((1.7 / result.hopSec));
+  const endFrame = Math.floor((4.8 / result.hopSec));
+  let voicedFrames = 0;
+  let currentGap = 0;
+  let longestGap = 0;
+
+  for (let frame = startFrame; frame < endFrame; frame += 1) {
+    if (Number.isFinite(result.f0[frame])) {
+      voicedFrames += 1;
+      currentGap = 0;
+    } else {
+      currentGap += result.hopSec;
+      longestGap = Math.max(longestGap, currentGap);
+    }
+  }
+
+  assert.ok(voicedFrames / (endFrame - startFrame) > 0.9);
+  assert.ok(longestGap < 0.15, `longest gap was ${longestGap.toFixed(3)} s`);
+});
+
 test("returns frame timing metadata", () => {
   const result = detectPitch(sineWave(220, 0.5, sampleRate), {
     sampleRate,

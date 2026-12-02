@@ -81,7 +81,7 @@ npm test
 npm run benchmark
 ```
 
-Clean speech, singing and humming currently retain roughly 90–97% of reference-voiced frames, with 2.5–3.5 cents MAE. The noisy historical sample remains the weakest case and is documented openly in [the benchmark report](docs/pitch-benchmark.md).
+Clean speech, singing and humming currently retain 98.9–100% of reference-voiced frames, with 2.5–2.6 cents MAE. The second-stage silence gate that could erase a quiet continuous passage has been removed. The noisy historical sample remains the weakest case and is documented openly in [the benchmark report](docs/pitch-benchmark.md).
 
 This is a monophonic visualization tool, not a professional vocal score, medical diagnostic or automatic transcription system. Strong accompaniment, overlapping speakers and very low SNR can still produce gaps or octave jumps.
 

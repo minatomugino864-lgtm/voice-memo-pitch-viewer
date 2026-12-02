@@ -49,18 +49,18 @@ Measured on 2026-12-02 with Node.js 24.14.1 on macOS arm64:
 
 | Sample | Recall | Precision | MAE | Octave error | Longest gap |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Male reading | 96.9% | 96.6% | 2.6 cents | 0.0% | 0.39 s |
-| Historical noisy male speech | 63.3% | 93.5% | 3.3 cents | 0.0% | 1.51 s |
-| Female TTS | 90.4% | 99.1% | 2.6 cents | 0.0% | 0.38 s |
-| Female noisy speech | 90.5% | 99.1% | 2.6 cents | 0.0% | 0.38 s |
-| Female soft speech | 90.4% | 99.1% | 2.6 cents | 0.0% | 0.38 s |
-| Female singing / vibrato | 91.1% | 100.0% | 2.5 cents | 0.0% | 0.62 s |
-| Female humming | 97.2% | 100.0% | 2.5 cents | 0.0% | 0.46 s |
+| Male reading | 99.9% | 91.8% | 2.5 cents | 0.0% | 0.35 s |
+| Historical noisy male speech | 64.8% | 93.1% | 3.7 cents | 0.0% | 1.35 s |
+| Female TTS | 99.7% | 98.7% | 2.6 cents | 0.0% | 0.35 s |
+| Female noisy speech | 98.9% | 98.7% | 2.6 cents | 0.0% | 0.35 s |
+| Female soft speech | 99.5% | 98.7% | 2.6 cents | 0.0% | 0.35 s |
+| Female singing / vibrato | 99.9% | 100.0% | 2.5 cents | 0.0% | 0.49 s |
+| Female humming | 100.0% | 99.9% | 2.5 cents | 0.0% | 0.46 s |
 
 All thresholds pass. The historical noisy sample is deliberately kept visible rather than averaged away: its low-confidence reference frames and the detector's silence handling still produce the weakest recall in the corpus. It is a known limitation, not a reason to lower the target or hide the sample.
 
 ## What the result means
 
-On clean speech, singing and humming, the Web tracker retains more than 90% of the reference-voiced frames with near-perfect precision and low pitch error. The earlier user-visible failure mode was not primarily a display problem: a hard confidence gate and an over-aggressive transition model caused long voiced passages to become unvoiced. Those were removed; the regression suite now protects the change.
+On clean speech, singing and humming, the Web tracker retains 98.9–100% of the reference-voiced frames with low pitch error. The earlier user-visible failure mode was not primarily a display problem: a hard confidence gate, a second adaptive silence floor and an over-aggressive transition model could turn long voiced passages into unvoiced runs. The adaptive floor was removed in 1.1.1 and the regression suite now includes a loud-noise-then-quiet-voice case that specifically catches it.
 
 The corpus is a regression baseline, not a claim of professional acoustic measurement. Strong accompaniment, overlapping speakers and very low signal-to-noise audio remain outside the product's intended scope.

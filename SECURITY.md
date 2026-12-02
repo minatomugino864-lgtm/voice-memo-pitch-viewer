@@ -28,4 +28,4 @@ The development server is for local testing only. It should not be used as a pub
 
 ## Supported versions
 
-Security fixes target the latest published site and the current `main` branch. Archived `desktop-legacy/` code receives best-effort support only.
+Security fixes target the latest published site, the current `main` branch and the maintained source under `desktop/`.
