@@ -67,7 +67,7 @@ Release asset SHA-256:
 | --- | --- |
 | `VoiceMemoPitchViewer-macOS-arm64.dmg` | `c242a2b2844a70db20a5d3bede7ed4eb6f434546d6882f1971851eaa317e7622` |
 | `VoiceMemoPitchViewer-macOS-arm64.zip` | `484574010cfc0614f999937eaa84ba5fa462e484e2ad62735c538b0a2ff59ddb` |
-| `SHA256SUMS.txt` | `6fb1c60f1f41717a0ce8f7f1ad59565b5db7f563cfd5f8d7b5b41bd5f691eb72` |
+| `SHA256SUMS.txt` | `6543a0686d2b91b5cacc33d71a8f46a27fd929fd9b4647af262797c406b8a93a` |
 
 Desktop source and the reproducible build are maintained under `desktop/`. The Web application is the easiest way to use the product; the macOS build remains available for fully offline use and large-file workflows.
 

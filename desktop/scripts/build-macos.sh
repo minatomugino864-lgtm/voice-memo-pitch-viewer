@@ -56,5 +56,8 @@ DMG_STAGE="$STAGING_DIR/dmg"
   -format UDZO \
   "$DMG_PATH"
 
-/usr/bin/shasum -a 256 "$ZIP_PATH" "$DMG_PATH" > "$OUTPUT_DIR/SHA256SUMS.txt"
+cd "$OUTPUT_DIR"
+/usr/bin/shasum -a 256 \
+  "$(/usr/bin/basename "$ZIP_PATH")" \
+  "$(/usr/bin/basename "$DMG_PATH")" > SHA256SUMS.txt
 /bin/cat "$OUTPUT_DIR/SHA256SUMS.txt"
