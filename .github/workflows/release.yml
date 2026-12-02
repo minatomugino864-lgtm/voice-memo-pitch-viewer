@@ -28,6 +28,12 @@ jobs:
           uv sync --frozen --extra dev
           uv run pytest
           ./scripts/build-macos.sh
+      - name: Verify desktop package
+        working-directory: desktop/dist/macos
+        run: |
+          unzip -t ./*.zip
+          hdiutil verify ./*.dmg
+          shasum -a 256 -c SHA256SUMS.txt
       - name: Publish release assets
         uses: softprops/action-gh-release@v2
         with:

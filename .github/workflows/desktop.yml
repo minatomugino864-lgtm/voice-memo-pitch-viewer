@@ -35,11 +35,11 @@ jobs:
         working-directory: desktop
         run: ./scripts/build-macos.sh
       - name: Verify package
-        working-directory: desktop
+        working-directory: desktop/dist/macos
         run: |
-          unzip -t dist/macos/*.zip
-          hdiutil verify dist/macos/*.dmg
-          shasum -a 256 -c dist/macos/SHA256SUMS.txt
+          unzip -t ./*.zip
+          hdiutil verify ./*.dmg
+          shasum -a 256 -c SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: voice-memo-pitch-viewer-macos
