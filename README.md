@@ -1,137 +1,126 @@
 # VoiceMemo Pitch Viewer
 
+**See your voice. Understand your pitch.**
+
 [English](README.en.md)
 
-在浏览器里看见一段声音的音高走向。导入语音备忘录或普通音频，查看逐帧 F0、音名、音分偏差，并把 SRT / VTT 字幕区间与音高统计对齐。
+VoiceMemo Pitch Viewer 是一个免费、开源的人声音高可视化工具。导入语音备忘录、朗读、清唱或哼唱，即可看到逐帧 F0、音名、音分偏差，并让播放位置、波形和字幕时间轴同步移动。
 
-音频解码、音高检测、字幕计算和 CSV 生成全部在本地浏览器完成。没有上传接口，没有分析服务器，也不依赖云端 API。
+音频解码、音高分析、字幕计算和 CSV 生成都在当前设备完成。Web 端不上传录音，桌面端可以完全离线运行。
 
-> 这是原 macOS / PySide6 应用的 Web 重构主版本。旧桌面实现作为归档保留在 `desktop-legacy/`，不再作为主要维护目标。
+![Web 端男声朗读分析](assets/screenshots/web-speech.png)
 
-## 功能
+## 为什么现在可以替代桌面版
 
-- 导入 `.m4a`、`.wav`、`.mp3`，支持点击、拖放和键盘打开
-- Web Worker 内运行 FFT 加速的 YIN 基频检测，不阻塞界面
-- 播放、暂停、拖动跳转，曲线游标与播放时间同步
-- 显示当前音符、Hz、cents 偏差、检测置信度和音准尺
-- Canvas 音高曲线，支持滚轮缩放、拖动平移、点击定位、双击恢复全曲
-- 波形概览、字幕区间色带和当前区间高亮
-- 导入 UTF-8、GB18030 或西文编码的 SRT / VTT
-- 导出逐帧音高 CSV 与字幕区间音高统计 CSV
-- 自带一段合成音高示例，无需先准备音频
-- 响应式布局，支持桌面和移动浏览器
+Web 端不是“轻量演示版”。它已经覆盖桌面版的核心工作流，并额外提供响应式移动布局、波形概览、实时置信度和更细的曲线交互：
 
-## 本地运行
+- M4A、WAV、MP3 导入，文件选择与拖放
+- 2048 点分析窗、512 点帧距、65–1100 Hz 检测范围
+- 多候选 pYIN 思路 + 连续性 Viterbi 解码，减少连续歌声被切成碎片
+- 播放、暂停、跳转、播放游标和自动跟随
+- Canvas 音高曲线，支持滚轮缩放、拖动平移、点击定位和双击复位
+- 当前音名、Hz、cents、稳定度和音准尺
+- 波形概览、字幕区间色带和字幕统计
+- 逐帧音高 CSV、字幕区间统计 CSV
+- 本地合成示例，不需要先准备录音
+- 移动端触控布局和键盘快捷键
 
-仓库没有运行时 npm 依赖，只需要 Node.js 20 或更新版本：
+| Web 端朗读 | Web 端歌声 |
+| --- | --- |
+| ![Web voice](assets/screenshots/web-speech.png) | ![Web singing](assets/screenshots/web-singing.png) |
+
+![macOS 桌面版录音分析](assets/screenshots/desktop-speech.png)
+
+短操作演示：[Web 端 GIF](assets/screenshots/web-demo.gif)
+
+## 在线体验
+
+公开静态体验站（不包含私人录音）：
+
+<https://minatomugino864-lgtm.github.io/voice-memo-pitch-viewer/>
+
+个人 GPT 站点仍保留为私人访问站点，不等同于公开体验站，也不会因为仓库开源而自动公开。
+
+## 本地运行 Web 版
+
+只需要 Node.js 20 或更新版本：
 
 ```bash
+npm ci
 npm test
 npm run dev
 ```
 
-打开 `http://127.0.0.1:4173`。
-
-构建静态站点：
+打开 <http://127.0.0.1:4173>。构建静态站点：
 
 ```bash
 npm run build
 ```
 
-构建结果位于 `dist/`，可部署到任意静态托管。ChatGPT Sites 的托管清单示例见 `.openai/hosting.example.json`；部署时复制为自己的 `.openai/hosting.json` 并填入项目 ID。
+产物位于 `dist/`，可以部署到任意静态托管。详见 [自托管说明](docs/self-hosting.md)。
 
-## 使用
+## 下载 macOS 桌面版
 
-1. 打开或拖入一段音频。文件上限为 30 分钟、180 MB。
-2. 等待浏览器完成解码与本地 F0 分析。
-3. 播放或用鼠标定位；滚轮缩放曲线，拖拽平移，双击恢复全曲。
-4. 可选导入 SRT / VTT，查看每条字幕区间的平均音高、音域和有声比例。
-5. 导出 `*_pitch.csv` 或 `*_subtitle_pitch_stats.csv`。
+从 [GitHub Releases](https://github.com/minatomugino864-lgtm/voice-memo-pitch-viewer/releases/latest) 下载 macOS arm64 的 DMG 或 ZIP。当前本地构建使用 ad-hoc 签名，不是 Developer ID 公证包；首次打开请按 release notes 中的 macOS 提示操作。
 
-快捷键：
+桌面版源码、依赖锁定、测试和可复现打包流程位于 [`desktop/`](desktop/)：
 
-- `Space`：播放 / 暂停
-- `←` / `→`：后退 / 前进 2 秒
-- `Shift + ←` / `Shift + →`：后退 / 前进 10 秒
-- `⌘ O` / `Ctrl O`：打开音频
+```bash
+cd desktop
+uv sync --frozen --extra dev
+uv run pytest
+./scripts/build-macos.sh
+```
 
-## 隐私模型
+## 音高质量
 
-- 音频通过 `File` + Web Audio 读取，不会发起网络上传。
-- 浏览器 Worker 只接收内存中的单声道分析信号，分析结束后由垃圾回收释放。
-- Site 的 CSP 禁止外部脚本、外部连接和表单提交。
-- 仓库不包含真实语音、个人字幕或用户数据；内置示例是程序生成的合成音。
-
-隐私承诺不等于对浏览器或操作系统本身的安全保证。若未来接入云端识别，必须作为显式、可关闭的独立功能，并在发送前说明数据内容与目标。
-
-## 音高检测
-
-Web 版现在与桌面版使用同一套分析参数和概率跟踪思路：
-
-1. 使用 `AudioContext.decodeAudioData()` 解码文件。
-2. 在音频的原生解码采样率下转成单声道，不做 16 kHz 降采样。
-3. 在 Web Worker 中以 2048 点窗口、512 点帧距计算 YIN 差值函数。
-4. 用 FFT 计算自相关，并为每一帧生成多个基频候选及概率。
-5. 用连续性约束和八度跳变惩罚执行 Viterbi 解码，输出连续 F0、置信度和 RMS。
-
-默认检测范围为 65–1100 Hz（约 C2–C6）。这是单声部工具，适合人声、哼唱与持续音；强烈伴奏、多人同时说话、气声和极低信噪比可能产生八度跳变或断点。
-
-## 测试与检查
+我们没有用“能显示一条线”来证明迁移完成。仓库内有七个可合法分发的真实录音样本和对应的 `librosa.pyin` 参考结果，覆盖男声、女声、弱声、噪声、清唱、颤音和哼唱。运行：
 
 ```bash
 npm test
-npm run build
+npm run benchmark
 ```
 
-测试覆盖音名与音分换算、多频率与富谐波信号、带颤音和背景噪声的连续音高、SRT/VTT 解析、字幕统计、CSV 转义。
+当前公开测试集的朗读/歌声/哼唱样本召回率约为 90–97%，音高 MAE 约 2.5–3.5 cents，长连续歌声不再因为置信度硬阈值被整段抹掉。噪声历史录音仍是最弱场景，结果和限制公开记录在 [pitch benchmark](docs/pitch-benchmark.md)。
+
+这是单声部可视化工具，不是专业声乐评分、医学诊断或自动转写工具。强烈伴奏、多人同时说话和极低信噪比音频仍可能产生断点或八度跳变。
+
+## 隐私
+
+- 没有上传接口，没有分析服务器，没有云端 API。
+- Web 音频通过 File API 读取，使用浏览器本地解码和 Worker 分析。
+- 页面 CSP 禁止外部脚本、外部连接和表单提交。
+- 公开仓库不包含个人录音、私人字幕或访问凭据；演示音频来源和哈希见 `benchmarks/manifest.json`。
+
+## 文档
+
+- [功能对照表](docs/feature-parity.md)
+- [音高测试方法与结果](docs/pitch-benchmark.md)
+- [构建与自托管](docs/self-hosting.md)
+- [隐私与版权审计](docs/privacy-audit.md)
+- [恢复指南](RECOVERY.md)
+- [第三方声明](THIRD_PARTY_NOTICES.md)
+- [更新记录](CHANGELOG.md)
 
 ## 项目结构
 
 ```text
 voice-memo-pitch-viewer/
-  index.html               页面结构
-  styles.css               响应式视觉系统
-  src/
-    app.js                 交互与状态编排
-    audio.js               解码、降采样、示例生成
-    pitch.js               YIN / FFT 基频检测
-    pitch-worker.js        Web Worker 入口
-    chart.js               音高曲线与波形概览
-    notes.js               音高、音符、时间格式化
-    subtitles.js           字幕解析与区间统计
-    csv.js                 CSV 导出与下载
-  tests/                   Node 内置测试
-  scripts/                 静态构建与本地服务器
-  desktop-legacy/          原 PySide6 桌面版归档
+├── index.html, styles.css, src/     Web 应用
+├── desktop/                         macOS PySide6 桌面版
+├── benchmarks/                      公开测试音频、参考 CSV 和指标
+├── tests/                           Web 自动化测试
+├── docs/                            功能和构建文档
+├── examples/                        示例字幕
+└── .github/workflows/               CI、Pages 和 Release
 ```
-
-## 原桌面版为何归档
-
-原应用代码虽然有完整功能，但仓库化状态不适合直接开源：
-
-- 源码只存在于 `.app` 包内，`~/Developer/VoiceMemoPitchViewer` 实际为空目录
-- `.app` 自带约 2.9 GB 虚拟环境，不适合进入 Git
-- 依赖只有宽范围版本约束，缺少锁文件、测试、CI 和许可证
-- PySide6 的 LGPL 分发与 Qt 插件打包需要额外合规说明
-- 桌面打包、ffmpeg 解码与 macOS 启动器维护成本明显高于 Web 版
-
-归档代码只用于保留实现参考，未包含虚拟环境和构建产物。详见 `desktop-legacy/README.md`。
 
 ## 浏览器支持
 
-建议使用最新版 Chrome、Edge 或 Safari。浏览器需要支持：
+建议使用最新版 Chrome、Edge 或 Safari。需要 Web Audio、ES Modules、Module Worker 和 Canvas 2D。不同浏览器支持的音频编码略有差异；若 M4A 无法解码，可先转为 WAV 或 MP3。
 
-- Web Audio API
-- `AudioContext.decodeAudioData`
-- ES Modules 和 Module Worker
-- Canvas 2D
+## 贡献与许可
 
-不同浏览器支持的音频编码略有差异。若 M4A 无法解码，可先转为 WAV 或 MP3。
+请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
-## 贡献
-
-请先阅读 `CONTRIBUTING.md`。安全相关问题请按 `SECURITY.md` 的方式私下报告。
-
-## License
-
-[MIT](LICENSE)
+项目代码使用 [MIT License](LICENSE)。桌面构建包含的 Qt/PySide6 等第三方组件仍适用各自许可证，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

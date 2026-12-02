@@ -394,7 +394,6 @@ function findCandidates(
   }
 
   const candidates = [];
-  let noTroughMass = 0;
 
   for (let thresholdIndex = 0; thresholdIndex < N_THRESHOLDS; thresholdIndex += 1) {
     const threshold = (thresholdIndex + 1) / N_THRESHOLDS;
@@ -405,7 +404,6 @@ function findCandidates(
     const betaProbability = betaProbabilities[thresholdIndex];
 
     if (eligible.length === 0) {
-      noTroughMass += noTroughProbability * betaProbability;
       continue;
     }
 
@@ -428,6 +426,16 @@ function findCandidates(
     }
   }
 
+  let thresholdsAtOrBelowMinimum = 0;
+  for (let thresholdIndex = 0; thresholdIndex < N_THRESHOLDS; thresholdIndex += 1) {
+    if (yin[globalMinimum] >= (thresholdIndex + 1) / N_THRESHOLDS) {
+      thresholdsAtOrBelowMinimum += 1;
+    }
+  }
+  let noTroughMass = 0;
+  for (let index = 0; index < thresholdsAtOrBelowMinimum; index += 1) {
+    noTroughMass += betaProbabilities[index];
+  }
   if (noTroughMass > 0) {
     addCandidate(
       candidates,
@@ -437,7 +445,7 @@ function findCandidates(
       sampleRate,
       minHz,
       maxHz,
-      noTroughMass,
+      noTroughProbability * noTroughMass,
     );
   }
 

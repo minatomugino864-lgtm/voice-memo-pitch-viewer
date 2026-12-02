@@ -13,6 +13,7 @@
     "build": "node scripts/build.mjs",
     "preview": "node scripts/build.mjs && SITE_ROOT=dist node scripts/serve.mjs",
     "test": "node --test",
+    "benchmark": "node scripts/run-benchmarks.mjs",
     "check": "npm test && npm run build"
   }
 }

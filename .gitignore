@@ -10,5 +10,9 @@ coverage/
 *.srt
 *.vtt
 !.github/
+!benchmarks/reference/*.csv
+!examples/*.srt
 
 .openai/hosting.json
+.playwright-cli/
+output/playwright/

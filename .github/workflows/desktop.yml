@@ -1,0 +1,50 @@
+name: desktop
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Web checks
+        run: |
+          npm ci
+          npm test
+          npm run benchmark
+          npm run build
+      - name: Desktop tests
+        working-directory: desktop
+        run: |
+          uv sync --frozen --extra dev
+          uv run pytest
+      - name: Package macOS app
+        working-directory: desktop
+        run: ./scripts/build-macos.sh
+      - name: Verify package
+        working-directory: desktop
+        run: |
+          unzip -t dist/macos/*.zip
+          hdiutil verify dist/macos/*.dmg
+          shasum -a 256 -c dist/macos/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-memo-pitch-viewer-macos
+          path: |
+            desktop/dist/macos/*.zip
+            desktop/dist/macos/*.dmg
+            desktop/dist/macos/SHA256SUMS.txt
+          if-no-files-found: error

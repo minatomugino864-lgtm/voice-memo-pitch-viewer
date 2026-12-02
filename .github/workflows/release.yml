@@ -1,0 +1,38 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm test
+      - run: npm run benchmark
+      - run: npm run build
+      - working-directory: desktop
+        run: |
+          uv sync --frozen --extra dev
+          uv run pytest
+          ./scripts/build-macos.sh
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            desktop/dist/macos/*.zip
+            desktop/dist/macos/*.dmg
+            desktop/dist/macos/SHA256SUMS.txt

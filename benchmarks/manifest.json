@@ -1,0 +1,147 @@
+{
+  "format_version": 1,
+  "reference": {
+    "implementation": "librosa.pyin 0.11.0",
+    "sample_rate": 48000,
+    "fmin_hz": 65.406391,
+    "fmax_hz": 1108.730524,
+    "frame_length": 2048,
+    "hop_length": 512,
+    "center": true
+  },
+  "samples": [
+    {
+      "id": "speech-male-reading",
+      "audio": "audio/speech-male-reading.wav",
+      "reference": "reference/speech-male-reading.csv",
+      "category": "male speech / reading",
+      "duration_seconds": 10,
+      "source": "https://commons.wikimedia.org/wiki/File:Reading_of_Little_Orphant_Annie.ogg",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "modification": "Trimmed 41.0-51.0 seconds; converted to mono 48 kHz PCM16.",
+      "sha256": "e7f4ea219257f919f3fc11e8e989b7614ea9f57aa77cff58882bd35d3e8f3eee",
+      "thresholds": {
+        "recall": 0.9,
+        "precision": 0.9,
+        "mae_cents": 10,
+        "octave_rate": 0.02,
+        "max_gap_seconds": 0.75
+      }
+    },
+    {
+      "id": "speech-male-historical-noisy",
+      "audio": "audio/speech-male-historical-noisy.wav",
+      "reference": "reference/speech-male-historical-noisy.csv",
+      "category": "noisy historical male speech",
+      "duration_seconds": 10,
+      "source": "https://commons.wikimedia.org/wiki/File:Chamberlain-war-declaration.ogg",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "modification": "Trimmed 46.0-56.0 seconds; converted to mono 48 kHz PCM16.",
+      "sha256": "a6240f70a9e4363739cf3edbe5040db0c7cc530c19cba03546ae806f49fe7f5a",
+      "thresholds": {
+        "recall": 0.55,
+        "precision": 0.85,
+        "mae_cents": 15,
+        "octave_rate": 0.03,
+        "max_gap_seconds": 2
+      }
+    },
+    {
+      "id": "speech-female-tts",
+      "audio": "audio/speech-female-tts.wav",
+      "reference": "reference/speech-female-tts.csv",
+      "category": "female speech / synthetic TTS",
+      "duration_seconds": 5.781769,
+      "source": "https://commons.wikimedia.org/wiki/File:Larynx-HiFi-GAN_speech_sample.wav",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modification": "Converted to mono 48 kHz PCM16; no pitch alteration.",
+      "sha256": "431f96d05aa728be833fd9411b528a991d873c63385c4bb15f1719f7dfac92ff",
+      "thresholds": {
+        "recall": 0.85,
+        "precision": 0.95,
+        "mae_cents": 10,
+        "octave_rate": 0.02,
+        "max_gap_seconds": 0.6
+      }
+    },
+    {
+      "id": "speech-female-noisy",
+      "audio": "audio/speech-female-noisy.wav",
+      "reference": "reference/speech-female-noisy.csv",
+      "category": "female speech + environmental noise",
+      "duration_seconds": 5.781769,
+      "source": "https://commons.wikimedia.org/wiki/File:Larynx-HiFi-GAN_speech_sample.wav",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modification": "Source scaled by 0.6 and mixed with deterministic white noise at amplitude 0.008 (seed 42).",
+      "sha256": "66199fc8bdfcdc4530ad1b77b13afc9d4cac02862e504b31451e17ea715c98b5",
+      "thresholds": {
+        "recall": 0.85,
+        "precision": 0.95,
+        "mae_cents": 10,
+        "octave_rate": 0.02,
+        "max_gap_seconds": 0.6
+      }
+    },
+    {
+      "id": "speech-female-soft",
+      "audio": "audio/speech-female-soft.wav",
+      "reference": "reference/speech-female-soft.csv",
+      "category": "female speech / weak signal",
+      "duration_seconds": 5.781769,
+      "source": "https://commons.wikimedia.org/wiki/File:Larynx-HiFi-GAN_speech_sample.wav",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modification": "Source gain reduced to 10% to exercise the adaptive silence floor.",
+      "sha256": "5596e0d071ea88c201464bfcb295126373a9014a0fb763e61b9c4993a6f9f03d",
+      "thresholds": {
+        "recall": 0.85,
+        "precision": 0.95,
+        "mae_cents": 10,
+        "octave_rate": 0.02,
+        "max_gap_seconds": 0.6
+      }
+    },
+    {
+      "id": "singing-female-vibrato",
+      "audio": "audio/singing-female-vibrato.wav",
+      "reference": "reference/singing-female-vibrato.csv",
+      "category": "female singing / vibrato",
+      "duration_seconds": 8,
+      "source": "https://commons.wikimedia.org/wiki/File:Female-vibrato-1.wav",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modification": "Trimmed to the first 8.0 seconds; converted to mono 48 kHz PCM16.",
+      "sha256": "c2a6eaad122bd5b811928af43ee0d0ca41c5235844d730cd30f1169b0ee3ad70",
+      "thresholds": {
+        "recall": 0.85,
+        "precision": 0.95,
+        "mae_cents": 10,
+        "octave_rate": 0.02,
+        "max_gap_seconds": 0.8
+      }
+    },
+    {
+      "id": "humming-female",
+      "audio": "audio/humming-female.wav",
+      "reference": "reference/humming-female.csv",
+      "category": "female humming",
+      "duration_seconds": 10,
+      "source": "https://commons.wikimedia.org/wiki/File:Woman_humming_a_nondescript_tune.wav",
+      "license": "CC0 1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "modification": "Trimmed 1.0-11.0 seconds; converted to mono 48 kHz PCM16.",
+      "sha256": "8c3bd5eaee1c7d675bab768cedf736f189cf610481abc4a47ae26f7a1ff29e96",
+      "thresholds": {
+        "recall": 0.9,
+        "precision": 0.95,
+        "mae_cents": 10,
+        "octave_rate": 0.02,
+        "max_gap_seconds": 0.7
+      }
+    }
+  ]
+}

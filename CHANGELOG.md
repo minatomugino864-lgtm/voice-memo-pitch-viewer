@@ -10,6 +10,15 @@
 - removed the aggressive confidence gate that caused long voiced passages to disappear
 - validated against `librosa.pyin` on a real 4m15s recording: voiced coverage rose from 22.9% to 37.9%, while the longest lost passage fell from 20.8s to 4.2s
 
+### Added
+
+- restored the desktop source as a maintained `desktop/` implementation with locked Python 3.11 dependencies
+- added macOS M4A/MP3 system-codec fallback and desktop regression tests
+- added a reproducible PyInstaller macOS app, ZIP, DMG and SHA-256 build
+- added seven public-domain/CC0 audio benchmarks with `librosa.pyin` references and thresholds
+- added feature parity, benchmark, privacy, self-hosting, recovery and third-party documentation
+- added real Web screenshots for speech, singing and mobile layouts
+
 ## 1.0.0 — 2026-12-01
 
 ### Added

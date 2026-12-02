@@ -77,12 +77,12 @@ def export_subtitle_stats_csv(path: str | Path, subtitle_stats: Iterable[Subtitl
                 {
                     "start_time": _fmt(item.cue.start_time),
                     "end_time": _fmt(item.cue.end_time),
-                    "text": item.cue.text,
+                    "text": _safe_csv_text(item.cue.text),
                     "mean_f0_hz": _fmt_optional(item.mean_f0_hz),
                     "median_f0_hz": _fmt_optional(item.median_f0_hz),
                     "min_f0_hz": _fmt_optional(item.min_f0_hz),
                     "max_f0_hz": _fmt_optional(item.max_f0_hz),
-                    "mean_note": item.mean_note,
+                    "mean_note": _safe_csv_text(item.mean_note),
                     "voiced_ratio": _fmt(item.voiced_ratio),
                 }
             )
@@ -101,3 +101,10 @@ def _fmt_optional(value: float | None) -> str:
     if value is None:
         return ""
     return _fmt(value)
+
+
+def _safe_csv_text(value: str) -> str:
+    text = str(value)
+    if text.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return f"'{text}"
+    return text

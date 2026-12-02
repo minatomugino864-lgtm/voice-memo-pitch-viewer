@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import html
 from pathlib import Path
 from typing import Protocol, Sequence
 import re
@@ -175,7 +176,7 @@ def _parse_timecode(value: str) -> float:
 
 def _strip_subtitle_markup(text: str) -> str:
     text = re.sub(r"<[^>]+>", "", text)
-    return re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
 def _read_text_with_fallbacks(path: Path) -> str:
