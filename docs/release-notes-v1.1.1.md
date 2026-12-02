@@ -30,7 +30,7 @@ The noisy historical recording remains the weakest case. Strong accompaniment, o
 
 ## Web app
 
-The Web app is the primary distribution. It supports M4A, WAV and MP3 import, native-rate local pitch analysis, playback and seek, zoomable contour interaction, waveform and subtitle bands, SRT/VTT cue statistics, and both CSV exports.
+The Web app is the primary distribution. It supports M4A, WAV and MP3 import, 48 kHz local pitch analysis, playback and seek, zoomable contour interaction, waveform and subtitle bands, SRT/VTT cue statistics, and both CSV exports.
 
 Try the public static demo: https://minatomugino864-lgtm.github.io/voice-memo-pitch-viewer/
 
@@ -60,6 +60,14 @@ The release includes:
 - `VoiceMemoPitchViewer-macOS-arm64.dmg`
 - `VoiceMemoPitchViewer-macOS-arm64.zip`
 - `SHA256SUMS.txt`
+
+Release asset SHA-256:
+
+| Asset | SHA-256 |
+| --- | --- |
+| `VoiceMemoPitchViewer-macOS-arm64.dmg` | `c242a2b2844a70db20a5d3bede7ed4eb6f434546d6882f1971851eaa317e7622` |
+| `VoiceMemoPitchViewer-macOS-arm64.zip` | `484574010cfc0614f999937eaa84ba5fa462e484e2ad62735c538b0a2ff59ddb` |
+| `SHA256SUMS.txt` | `6fb1c60f1f41717a0ce8f7f1ad59565b5db7f563cfd5f8d7b5b41bd5f691eb72` |
 
 Desktop source and the reproducible build are maintained under `desktop/`. The Web application is the easiest way to use the product; the macOS build remains available for fully offline use and large-file workflows.
 

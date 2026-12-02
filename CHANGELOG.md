@@ -21,7 +21,7 @@
 ### Fixed
 
 - replaced the frame-wise lightweight YIN decision with probabilistic multi-candidate tracking and continuity-aware Viterbi decoding
-- restored native-rate audio analysis instead of the previous 16 kHz downsampling step
+- restored full-band 48 kHz audio analysis instead of the previous 16 kHz downsampling step
 - aligned frame and hop settings with the original desktop implementation
 - removed the aggressive confidence gate that caused long voiced passages to disappear
 - validated against `librosa.pyin` on a real 4m15s recording: voiced coverage rose from 22.9% to 37.9%, while the longest lost passage fell from 20.8s to 4.2s
